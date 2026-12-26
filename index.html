@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Colab Perplexity · DeepSeek T4</title>
+  <title>gpuuu · Colab T4 Studio</title>
   <style>
     :root {
       --bg: #191a1a;
       --sidebar: #141515;
       --surface: #202222;
-      --surface-hover: #262828;
-      --border: #2e3030;
+      --surface-hover: #272929;
+      --border: #2e3131;
       --text: #ececec;
       --muted: #9ca3af;
       --teal: #20b8cd;
@@ -32,20 +32,20 @@
       overflow: hidden;
     }
 
-    /* Sidebar */
     aside {
-      width: 272px;
+      width: 280px;
       background: var(--sidebar);
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      padding: 16px 14px;
-      gap: 16px;
+      padding: 14px;
+      gap: 14px;
       overflow-y: auto;
       flex-shrink: 0;
-      transition: margin-left 0.2s ease;
+      transition: transform 0.2s ease, margin-left 0.2s ease;
     }
-    aside.collapsed { margin-left: -272px; }
+    aside.collapsed { margin-left: -280px; }
+
     .brand-row {
       display: flex;
       align-items: center;
@@ -60,12 +60,7 @@
       align-items: center;
       gap: 8px;
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--muted);
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
     .dot.ready { background: var(--ok); }
     .dot.busy { background: var(--warn); }
 
@@ -79,12 +74,8 @@
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
     }
-    .new-thread-btn:hover { background: var(--surface-hover); border-color: #3f4242; }
+    .new-thread-btn:hover { background: var(--surface-hover); }
 
     .panel {
       background: var(--surface);
@@ -93,7 +84,7 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
     .panel-title {
       font-size: 11px;
@@ -131,11 +122,7 @@
     .btn-primary:hover { filter: brightness(1.08); }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .btn-ghost {
       padding: 7px 10px;
       border-radius: 8px;
@@ -148,43 +135,26 @@
     .btn-ghost:hover { color: var(--text); background: var(--surface-hover); }
     .btn-ghost.danger:hover { color: var(--err); border-color: rgba(239,68,68,0.4); }
 
+    .oauth-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .oauth-box a { color: var(--teal); word-break: break-all; }
+
     .specs-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       font-size: 12px;
       color: var(--muted);
     }
-    .spec-item {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
+    .spec-item { display: flex; justify-content: space-between; gap: 8px; }
     .spec-item strong { color: var(--text); font-weight: 500; }
 
-    .mode-pills {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
-    .mode-pill {
-      padding: 6px 8px;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--muted);
-      font-size: 12px;
-      cursor: pointer;
-      text-align: center;
-    }
-    .mode-pill.active {
-      background: var(--teal-dim);
-      border-color: var(--teal);
-      color: var(--teal);
-      font-weight: 600;
-    }
-
-    /* Main area */
     main {
       flex: 1;
       display: flex;
@@ -197,18 +167,46 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid transparent;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
     }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
     .toggle-sidebar {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
       border-radius: 8px;
-      padding: 5px 9px;
+      padding: 5px 10px;
       font-size: 12px;
       cursor: pointer;
     }
     .toggle-sidebar:hover { color: var(--text); }
+
+    .category-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .cat-tab {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-tab.active {
+      background: var(--teal-dim);
+      color: var(--teal);
+    }
     .status-pill {
       font-size: 12px;
       color: var(--muted);
@@ -216,50 +214,24 @@
       border: 1px solid var(--border);
       padding: 4px 10px;
       border-radius: 999px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      white-space: nowrap;
     }
 
-    /* Hero + Thread */
-    .scroll-area {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px 24px 32px;
-    }
-    .container {
-      max-width: 780px;
-      margin: 0 auto;
-      width: 100%;
-    }
+    .scroll-area { flex: 1; overflow-y: auto; padding: 20px 24px 32px; }
+    .container { max-width: 780px; margin: 0 auto; width: 100%; }
+
     .hero {
-      min-height: 62vh;
+      min-height: 58vh;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
-      gap: 22px;
+      gap: 18px;
     }
-    .hero h1 {
-      margin: 0;
-      font-size: 32px;
-      font-weight: 500;
-      letter-spacing: -0.025em;
-    }
-    .hero p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      max-width: 520px;
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      max-width: 680px;
-    }
+    .hero h1 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.025em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 520px; }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 660px; }
     .chip {
       padding: 7px 13px;
       border-radius: 999px;
@@ -271,7 +243,6 @@
     }
     .chip:hover { color: var(--text); border-color: var(--teal); }
 
-    /* Thread items */
     .turn {
       padding: 20px 0;
       border-bottom: 1px solid var(--border);
@@ -280,19 +251,8 @@
       gap: 12px;
     }
     .turn:last-child { border-bottom: none; }
-    .turn-q {
-      font-size: 21px;
-      font-weight: 500;
-      letter-spacing: -0.015em;
-      line-height: 1.35;
-    }
-    .turn-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .turn-q { font-size: 20px; font-weight: 500; line-height: 1.35; }
+    .turn-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
     .tag {
       padding: 2px 8px;
       border-radius: 6px;
@@ -313,28 +273,13 @@
       color: var(--muted);
     }
     details.think summary { cursor: pointer; font-weight: 500; }
-    details.think pre {
-      margin: 8px 0 0;
-      white-space: pre-wrap;
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.5;
-    }
-    .answer {
-      font-size: 15px;
-      line-height: 1.68;
-      color: var(--text);
-    }
+    details.think pre { margin: 8px 0 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }
+
+    .answer { font-size: 15px; line-height: 1.65; color: var(--text); }
     .answer h2, .answer h3 { margin: 14px 0 6px; font-weight: 600; }
     .answer p { margin: 8px 0; }
-    .answer ul, .answer ol { margin: 8px 0; padding-left: 22px; }
-    .answer code {
-      font-family: var(--mono);
-      font-size: 13px;
-      background: var(--surface);
-      padding: 2px 5px;
-      border-radius: 5px;
-    }
+    .answer ul { margin: 8px 0; padding-left: 22px; }
+    .answer code { font-family: var(--mono); font-size: 13px; background: var(--surface); padding: 2px 5px; border-radius: 5px; }
     .answer pre {
       background: #111212;
       border: 1px solid var(--border);
@@ -343,15 +288,30 @@
       overflow-x: auto;
       font-family: var(--mono);
       font-size: 13px;
-      line-height: 1.5;
     }
     .answer pre code { background: transparent; padding: 0; }
 
-    /* Composer */
-    .composer-wrap {
-      padding: 12px 24px 20px;
-      background: linear-gradient(to top, var(--bg) 75%, transparent);
+    .media-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 540px;
     }
+    .media-card img, .media-card video { width: 100%; border-radius: 8px; }
+    .media-card audio { width: 100%; }
+    .media-card a.dl-link {
+      align-self: flex-start;
+      color: var(--teal);
+      font-size: 12.5px;
+      text-decoration: none;
+    }
+    .media-card a.dl-link:hover { text-decoration: underline; }
+
+    .composer-wrap { padding: 12px 24px 18px; }
     .composer-box {
       max-width: 780px;
       margin: 0 auto;
@@ -362,14 +322,8 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
     }
-    .composer-box:focus-within { border-color: #464a4a; }
-    .attached-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .attached-bar { display: flex; flex-wrap: wrap; gap: 6px; }
     .file-pill {
       font-size: 12px;
       background: var(--bg);
@@ -381,14 +335,7 @@
       gap: 6px;
       color: var(--teal);
     }
-    .file-pill button {
-      background: none;
-      border: none;
-      color: var(--muted);
-      cursor: pointer;
-      padding: 0;
-      font-size: 13px;
-    }
+    .file-pill button { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0; }
     textarea {
       width: 100%;
       background: transparent;
@@ -399,20 +346,11 @@
       resize: none;
       outline: none;
       min-height: 26px;
-      max-height: 180px;
+      max-height: 160px;
       line-height: 1.5;
     }
-    .composer-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .left-tools {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .left-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .icon-btn {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -422,7 +360,7 @@
       font-size: 12px;
       cursor: pointer;
     }
-    .icon-btn:hover { color: var(--text); border-color: #464a4a; }
+    .icon-btn:hover { color: var(--text); }
     .send-btn {
       background: var(--teal);
       color: #0b1416;
@@ -436,8 +374,8 @@
     .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-width: 780px) {
-      aside { position: fixed; z-index: 20; height: 100vh; }
-      .hero h1 { font-size: 25px; }
+      aside { position: fixed; z-index: 30; height: 100vh; }
+      .hero h1 { font-size: 24px; }
     }
   </style>
 </head>
@@ -446,71 +384,93 @@
     <div class="brand-row">
       <div class="brand-name">
         <span id="readyDot" class="dot"></span>
-        <span>Colab Perplexity</span>
+        <span>gpuuu Studio</span>
       </div>
     </div>
 
     <button class="new-thread-btn" onclick="newThread()">+ New Thread</button>
 
     <div class="panel">
+      <div class="panel-title"><span>Google Account</span></div>
+      <select id="profileSelect" onchange="refreshStatus()">
+        <option value="default">default</option>
+      </select>
+      <div class="btn-row">
+        <button class="btn-ghost" onclick="toggleAddAccount()">+ Add Account</button>
+        <button class="btn-ghost" onclick="refreshStatus()">Usage</button>
+      </div>
+      <div id="oauthBox" class="oauth-box">
+        <input id="newProfileName" class="text-in" placeholder="Account label (e.g. acc2)" />
+        <button class="btn-primary" onclick="startAccountLogin()">Get Google Login Link</button>
+        <div id="oauthLinkArea" style="display:none;">
+          <div style="color:var(--muted);margin-bottom:4px;">1. Open link &amp; approve:</div>
+          <a id="oauthLink" href="#" target="_blank">Open Google Login</a>
+          <input id="oauthCode" class="text-in" placeholder="2. Paste auth code here" style="margin-top:6px;" />
+          <button class="btn-primary" onclick="submitAccountCode()" style="margin-top:6px;">Save Account</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
       <div class="panel-title">
-        <span>Soft Model</span>
-        <span id="modelBadge">T4 16GB</span>
+        <span>Ask &amp; Coding Model</span>
+        <span>T4 16GB</span>
       </div>
       <select id="modelSelect">
-        <option value="deepseek-r1:8b" selected>DeepSeek-R1 8B (Best for T4)</option>
-        <option value="deepseek-r1:7b">DeepSeek-R1 7B (Faster)</option>
-        <option value="deepseek-r1:14b">DeepSeek-R1 14B (Smarter · ~10GB)</option>
+        <option value="qwen2.5-coder:14b" selected>Qwen 2.5 Coder 14B (Best Coding)</option>
+        <option value="qwen2.5-coder:7b">Qwen 2.5 Coder 7B (Fast Coding)</option>
+        <option value="deepseek-r1:8b">DeepSeek-R1 8B (Reasoning)</option>
+        <option value="deepseek-r1:14b">DeepSeek-R1 14B (Deep Reasoning)</option>
+        <option value="deepseek-coder-v2:16b">DeepSeek Coder V2 16B</option>
       </select>
-      <button id="setupBtn" class="btn-primary" onclick="setupDeepSeek()">Start T4 &amp; Load Model</button>
+      <button id="setupBtn" class="btn-primary" onclick="setupModel()">Start T4 &amp; Load Model</button>
       <div class="btn-row">
-        <button class="btn-ghost" onclick="refreshStatus()">Check Status</button>
-        <button class="btn-ghost danger" onclick="stopAll()">Stop GPU</button>
+        <button class="btn-ghost" onclick="runAction('sessions')">Sessions</button>
+        <button class="btn-ghost danger" onclick="runAction('stop_all')">Stop GPU</button>
       </div>
     </div>
 
     <div class="panel">
-      <div class="panel-title"><span>T4 GPU Specs &amp; Limits</span></div>
+      <div class="panel-title"><span>T4 Specs &amp; Limits</span></div>
       <div class="specs-list">
-        <div class="spec-item"><span>GPU</span><strong>NVIDIA T4 (16 GB)</strong></div>
-        <div class="spec-item"><span>RAM / Disk</span><strong>~12.7 GB / ~78 GB</strong></div>
-        <div class="spec-item"><span>Max Session</span><strong>~12 hrs (90m idle)</strong></div>
-        <div class="spec-item"><span>Storage</span><strong>Ephemeral (resets)</strong></div>
-        <div class="spec-item"><span>Can do</span><strong>LLMs, SDXL, Playwright</strong></div>
+        <div class="spec-item"><span>GPU</span><strong>T4 · 16 GB VRAM</strong></div>
+        <div class="spec-item"><span>Free GPU</span><strong>~2–4 hrs/day</strong></div>
+        <div class="spec-item"><span>Free CPU</span><strong>2 vCPU · 12.7 GB</strong></div>
+        <div class="spec-item"><span>Idle Sleep</span><strong>~60–90 mins</strong></div>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title"><span>Mode</span></div>
-      <div class="mode-pills">
-        <button class="mode-pill active" data-mode="deepseek" onclick="setMode('deepseek')">Ask AI</button>
-        <button class="mode-pill" data-mode="python" onclick="setMode('python')">Python</button>
-        <button class="mode-pill" data-mode="shell" onclick="setMode('shell')">Shell (!)</button>
-        <button class="mode-pill" data-mode="cli" onclick="setMode('cli')">Colab CLI</button>
+    <details class="panel">
+      <summary class="panel-title" style="cursor:pointer;">Developer Modes</summary>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn-ghost" onclick="setCategory('python')">Python</button>
+        <button class="btn-ghost" onclick="setCategory('shell')">Shell (!)</button>
       </div>
-      <input id="sessionName" class="text-in" placeholder="Session name (optional)" />
-    </div>
+      <button class="btn-ghost" onclick="setCategory('cli')" style="margin-top:6px;">Colab CLI (/)</button>
+      <input id="sessionName" class="text-in" placeholder="Session name (opt)" style="margin-top:6px;" />
+    </details>
   </aside>
 
   <main>
     <div class="topbar">
-      <button class="toggle-sidebar" onclick="toggleSidebar()">☰ Panel</button>
-      <div class="status-pill">
-        <span id="statusText">Idle · Click "Start T4 &amp; Load Model"</span>
+      <div class="topbar-left">
+        <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+        <div class="category-tabs">
+          <button class="cat-tab active" data-cat="ask" onclick="setCategory('ask')">Ask &amp; Coding</button>
+          <button class="cat-tab" data-cat="image" onclick="setCategory('image')">Generate Image</button>
+          <button class="cat-tab" data-cat="audio" onclick="setCategory('audio')">Generate Audio</button>
+          <button class="cat-tab" data-cat="video" onclick="setCategory('video')">Generate Video</button>
+        </div>
       </div>
+      <div class="status-pill" id="statusText">Idle · Account: default</div>
     </div>
 
     <div id="scrollArea" class="scroll-area">
       <div id="thread" class="container">
         <div id="hero" class="hero">
-          <h1>What do you want to explore?</h1>
-          <p>Powered by open DeepSeek-R1 running on your Google Colab T4 GPU. Upload files, ask questions, or run code.</p>
-          <div class="chips">
-            <button class="chip" onclick="useChip('Explain how a T4 GPU runs DeepSeek-R1 in 4-bit quantization')">How does T4 run DeepSeek?</button>
-            <button class="chip" onclick="useChip('Write a Python Playwright script for headless browser automation')">Headless Chrome automation</button>
-            <button class="chip" onclick="useChip('How can I run Stable Diffusion XL on this 16GB T4 GPU?')">Photo rendering on T4</button>
-            <button class="chip" onclick="useChip('Summarize the file I attached')">Analyze uploaded file</button>
-          </div>
+          <h1 id="heroTitle">Ask or code with your Colab T4</h1>
+          <p id="heroSub">Switch Google accounts in the sidebar, pick a category above, or upload a file to get started.</p>
+          <div id="heroChips" class="chips"></div>
         </div>
       </div>
     </div>
@@ -518,23 +478,92 @@
     <div class="composer-wrap">
       <div class="composer-box">
         <div id="attachedBar" class="attached-bar" style="display:none;"></div>
-        <textarea id="prompt" rows="2" placeholder="Ask anything... (Attach a file to chat about it or upload to Colab VM)"></textarea>
+        <textarea id="prompt" rows="2" placeholder="Ask a question or paste code..."></textarea>
         <div class="composer-actions">
           <div class="left-tools">
             <input id="fileInput" type="file" style="display:none;" onchange="handleFileSelect(event)" />
             <button class="icon-btn" onclick="document.getElementById('fileInput').click()">+ Upload File</button>
-            <span id="activeModeLabel" style="font-size:12px;color:var(--muted);">Mode: Ask AI</span>
+            <span id="activeCatLabel" style="font-size:12px;color:var(--muted);">Category: Ask &amp; Coding</span>
           </div>
-          <button id="sendBtn" class="send-btn" onclick="sendChat()">Ask →</button>
+          <button id="sendBtn" class="send-btn" onclick="sendPrompt()">Run →</button>
         </div>
       </div>
     </div>
   </main>
 
   <script>
-    let mode = "deepseek";
+    let category = "ask";
     let chatHistory = [];
-    let attachedFile = null; // { name, textContent }
+    let attachedFile = null;
+
+    const HERO_CONFIG = {
+      ask: {
+        title: "Ask or code with your Colab T4",
+        sub: "Powered by Qwen 2.5 Coder & DeepSeek-R1 on your active Google account.",
+        placeholder: "Ask anything or describe the code you want to write...",
+        label: "Ask & Coding",
+        chips: [
+          "Write a Python Playwright script to scrape titles from a page",
+          "Build a fast FastAPI REST endpoint with validation",
+          "Explain how this uploaded file works",
+          "Optimize a slow SQL query with indexes"
+        ]
+      },
+      image: {
+        title: "Generate Images on Colab T4",
+        sub: "Runs SDXL-Lightning (4 steps, ~3–5 sec per 1024×1024 image after initial load).",
+        placeholder: "Describe the image you want to generate (e.g. cinematic cyberpunk street in rain, 8k)...",
+        label: "Generate Image",
+        chips: [
+          "Minimalist architectural concrete house in pine forest, morning mist",
+          "Studio product photo of matte black headphones on warm wood",
+          "Isometric 3D illustration of a cozy developer desk at night"
+        ]
+      },
+      audio: {
+        title: "Generate Audio & Music on T4",
+        sub: "Runs MusicGen-Small on your Colab T4 GPU and plays the WAV output inline.",
+        placeholder: "Describe the music or soundscape (e.g. lo-fi chill beats with warm Rhodes piano)...",
+        label: "Generate Audio",
+        chips: [
+          "Lo-fi chillhop beat with soft rain and warm electric piano",
+          "Epic orchestral cinematic trailer drums and brass",
+          "Upbeat synthwave retro 80s electronic track"
+        ]
+      },
+      video: {
+        title: "Generate Short Video on T4",
+        sub: "Runs Text-to-Video 1.7B on Colab T4 (~1–2 min per clip after model download).",
+        placeholder: "Describe the video scene (e.g. ocean waves crashing on rocks at sunset, drone shot)...",
+        label: "Generate Video",
+        chips: [
+          "Astronaut walking on Mars surface with red dust blowing",
+          "Ocean waves crashing on dark volcanic rocks at sunset",
+          "Steam rising from a hot coffee cup in a sunlit cafe"
+        ]
+      },
+      python: {
+        title: "Run Python on Colab",
+        sub: "Executes Python directly in your active Colab session.",
+        placeholder: "Enter Python code...",
+        label: "Python",
+        chips: ["import torch; print(torch.cuda.get_device_name(0))"]
+      },
+      shell: {
+        title: "Run Shell Commands on Colab",
+        sub: "Executes bash commands on your Colab VM.",
+        placeholder: "Enter shell command (e.g. nvidia-smi)...",
+        label: "Shell (!)",
+        chips: ["nvidia-smi", "df -h"]
+      },
+      cli: {
+        title: "Run Colab CLI Commands",
+        sub: "Runs google-colab-cli directly for the selected account.",
+        placeholder: "Enter colab command (e.g. sessions, usage)...",
+        label: "Colab CLI",
+        chips: ["sessions", "usage"]
+      }
+    };
 
     const threadEl = document.getElementById("thread");
     const heroEl = document.getElementById("hero");
@@ -546,24 +575,39 @@
     const readyDot = document.getElementById("readyDot");
     const attachedBar = document.getElementById("attachedBar");
 
+    function getProfile() {
+      return document.getElementById("profileSelect").value || "default";
+    }
+
     function toggleSidebar() {
       document.getElementById("sidebar").classList.toggle("collapsed");
     }
 
-    function setMode(next) {
-      mode = next;
-      document.querySelectorAll(".mode-pill").forEach(p => {
-        p.classList.toggle("active", p.dataset.mode === next);
+    function toggleAddAccount() {
+      const box = document.getElementById("oauthBox");
+      box.style.display = box.style.display === "flex" ? "none" : "flex";
+    }
+
+    function setCategory(cat) {
+      category = cat;
+      document.querySelectorAll(".cat-tab").forEach(t => {
+        t.classList.toggle("active", t.dataset.cat === cat);
       });
-      const labels = { deepseek: "Ask AI", python: "Python", shell: "Shell (!)", cli: "Colab CLI" };
-      document.getElementById("activeModeLabel").textContent = `Mode: ${labels[next]}`;
-      promptEl.placeholder = next === "deepseek"
-        ? "Ask anything..."
-        : next === "python"
-        ? "Write Python code to execute on Colab..."
-        : next === "shell"
-        ? "Enter shell command (e.g. nvidia-smi)..."
-        : "Enter colab CLI command (e.g. sessions, usage)...";
+      const cfg = HERO_CONFIG[cat] || HERO_CONFIG.ask;
+      document.getElementById("heroTitle").textContent = cfg.title;
+      document.getElementById("heroSub").textContent = cfg.sub;
+      document.getElementById("activeCatLabel").textContent = `Category: ${cfg.label}`;
+      promptEl.placeholder = cfg.placeholder;
+
+      const chipsEl = document.getElementById("heroChips");
+      chipsEl.innerHTML = "";
+      cfg.chips.forEach(c => {
+        const b = document.createElement("button");
+        b.className = "chip";
+        b.textContent = c;
+        b.onclick = () => { promptEl.value = c; promptEl.focus(); };
+        chipsEl.appendChild(b);
+      });
     }
 
     function setBusy(busy, label, dotState = "") {
@@ -578,11 +622,6 @@
       threadEl.innerHTML = "";
       threadEl.appendChild(heroEl);
       heroEl.style.display = "flex";
-    }
-
-    function useChip(text) {
-      promptEl.value = text;
-      promptEl.focus();
     }
 
     function escapeHtml(str) {
@@ -605,13 +644,11 @@
       text = text.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
       text = text.replace(/\n{2,}/g, "</p><p>");
       text = `<p>${text}</p>`.replace(/<p><(h2|h3|ul|pre)/g, "<$1").replace(/<\/(h2|h3|ul|pre)><\/p>/g, "</$1>");
-      codeBlocks.forEach((html, i) => {
-        text = text.replace(`@@CODE_${i}@@`, html);
-      });
+      codeBlocks.forEach((html, i) => { text = text.replace(`@@CODE_${i}@@`, html); });
       return text;
     }
 
-    function addTurn(question, badge, answerText, isErr = false, isRich = true) {
+    function addTurn(question, badge, answerText, isErr = false, isRich = true, media = null) {
       if (heroEl.parentNode) heroEl.style.display = "none";
       const turn = document.createElement("div");
       turn.className = "turn";
@@ -626,38 +663,128 @@
       meta.innerHTML = `<span class="tag ${isErr ? "err" : "teal"}">${escapeHtml(badge)}</span>`;
       turn.appendChild(meta);
 
-      let bodyText = answerText || "";
-      if (isRich) {
-        const thinkMatch = bodyText.match(/<think>([\s\S]*?)<\/think>/);
-        if (thinkMatch) {
-          const details = document.createElement("details");
-          details.className = "think";
-          details.innerHTML = `<summary>View reasoning</summary><pre>${escapeHtml(thinkMatch[1].trim())}</pre>`;
-          turn.appendChild(details);
-          bodyText = bodyText.replace(/<think>[\s\S]*?<\/think>/, "").trim();
+      if (media && media.url) {
+        const card = document.createElement("div");
+        card.className = "media-card";
+        if (media.type === "image") {
+          card.innerHTML = `<img src="${media.url}" alt="Generated image" /><a class="dl-link" href="${media.url}" download>Download PNG</a>`;
+        } else if (media.type === "audio") {
+          card.innerHTML = `<audio controls src="${media.url}"></audio><a class="dl-link" href="${media.url}" download>Download WAV</a>`;
+        } else if (media.type === "video") {
+          card.innerHTML = `<video controls autoplay loop src="${media.url}"></video><a class="dl-link" href="${media.url}" download>Download MP4</a>`;
         }
-        const ans = document.createElement("div");
-        ans.className = "answer";
-        ans.innerHTML = renderMarkdown(bodyText || "(empty reply)");
-        turn.appendChild(ans);
-      } else {
-        const ans = document.createElement("div");
-        ans.className = "answer";
-        ans.innerHTML = `<pre><code>${escapeHtml(bodyText || "(no output)")}</code></pre>`;
-        turn.appendChild(ans);
+        turn.appendChild(card);
+      }
+
+      if (answerText) {
+        let bodyText = answerText;
+        if (isRich) {
+          const thinkMatch = bodyText.match(/<think>([\s\S]*?)<\/think>/);
+          if (thinkMatch) {
+            const details = document.createElement("details");
+            details.className = "think";
+            details.innerHTML = `<summary>View reasoning</summary><pre>${escapeHtml(thinkMatch[1].trim())}</pre>`;
+            turn.appendChild(details);
+            bodyText = bodyText.replace(/<think>[\s\S]*?<\/think>/, "").trim();
+          }
+          const ans = document.createElement("div");
+          ans.className = "answer";
+          ans.innerHTML = renderMarkdown(bodyText);
+          turn.appendChild(ans);
+        } else {
+          const ans = document.createElement("div");
+          ans.className = "answer";
+          ans.innerHTML = `<pre><code>${escapeHtml(bodyText)}</code></pre>`;
+          turn.appendChild(ans);
+        }
       }
 
       threadEl.appendChild(turn);
       scrollArea.scrollTop = scrollArea.scrollHeight;
     }
 
+    async function loadProfiles() {
+      try {
+        const res = await fetch("/api/profiles");
+        const data = await res.json();
+        const sel = document.getElementById("profileSelect");
+        const cur = sel.value;
+        sel.innerHTML = "";
+        (data.profiles || ["default"]).forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = p;
+          sel.appendChild(opt);
+        });
+        if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+      } catch (e) {}
+    }
+
+    async function startAccountLogin() {
+      const name = document.getElementById("newProfileName").value.trim() || "account2";
+      setBusy(true, `Generating login link for ${name}...`, "busy");
+      try {
+        const res = await fetch("/api/profiles/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: name })
+        });
+        const data = await res.json();
+        if (data.already_logged_in) {
+          await loadProfiles();
+          document.getElementById("profileSelect").value = name;
+          setBusy(false, `${name} already logged in`, "ready");
+          return;
+        }
+        if (data.url) {
+          document.getElementById("oauthLink").href = data.url;
+          document.getElementById("oauthLinkArea").style.display = "block";
+          setBusy(false, `Waiting for auth code (${name})`);
+        } else {
+          addTurn(`Login ${name}`, "Error", data.output || "Could not get OAuth URL", true, false);
+          setBusy(false, "Login failed");
+        }
+      } catch (e) {
+        setBusy(false, "Login error");
+      }
+    }
+
+    async function submitAccountCode() {
+      const name = document.getElementById("newProfileName").value.trim() || "account2";
+      const code = document.getElementById("oauthCode").value.trim();
+      if (!code) return;
+      setBusy(true, `Verifying ${name}...`, "busy");
+      try {
+        const res = await fetch("/api/profiles/code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: name, code })
+        });
+        const data = await res.json();
+        await loadProfiles();
+        if (data.ok) {
+          document.getElementById("profileSelect").value = name;
+          document.getElementById("oauthLinkArea").style.display = "none";
+          document.getElementById("oauthBox").style.display = "none";
+          document.getElementById("oauthCode").value = "";
+          addTurn(`Added Google account: ${name}`, "Account Ready", data.output, false, false);
+          setBusy(false, `Active: ${name}`, "ready");
+        } else {
+          addTurn(`Verify ${name}`, "Error", data.output, true, false);
+          setBusy(false, "Verification failed");
+        }
+      } catch (e) {
+        setBusy(false, "Verification error");
+      }
+    }
+
     async function handleFileSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
+      const profile = getProfile();
       const session = document.getElementById("sessionName").value.trim();
-      setBusy(true, `Uploading ${file.name} to Colab...`, "busy");
+      setBusy(true, `Uploading ${file.name}...`, "busy");
 
-      // Read text if small text/code file so DeepSeek can also read it directly
       let textContent = null;
       if (file.size < 120000 && /\.(txt|md|py|json|csv|js|ts|html|css|log|yaml|yml)$/i.test(file.name)) {
         textContent = await file.text();
@@ -670,16 +797,16 @@
           const res = await fetch("/api/upload", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filename: file.name, content_b64: b64, session })
+            body: JSON.stringify({ filename: file.name, content_b64: b64, profile, session })
           });
           const data = await res.json();
           attachedFile = { name: file.name, textContent, uploaded: data.ok };
           renderAttached();
-          setBusy(false, data.ok ? `Uploaded ${file.name} to Colab` : `Attached locally (start T4 to upload to VM)`, data.ok ? "ready" : "");
+          setBusy(false, data.ok ? `Uploaded ${file.name}` : `Attached locally`, data.ok ? "ready" : "");
         } catch (e) {
           attachedFile = { name: file.name, textContent, uploaded: false };
           renderAttached();
-          setBusy(false, "File attached to prompt");
+          setBusy(false, "File attached");
         }
       };
       reader.readAsDataURL(file);
@@ -687,72 +814,67 @@
     }
 
     function renderAttached() {
-      if (!attachedFile) {
-        attachedBar.style.display = "none";
-        attachedBar.innerHTML = "";
-        return;
-      }
+      if (!attachedFile) { attachedBar.style.display = "none"; attachedBar.innerHTML = ""; return; }
       attachedBar.style.display = "flex";
-      attachedBar.innerHTML = `<span class="file-pill">${escapeHtml(attachedFile.name)}${attachedFile.uploaded ? " · on Colab" : ""}<button onclick="clearAttachment()">×</button></span>`;
+      attachedBar.innerHTML = `<span class="file-pill">${escapeHtml(attachedFile.name)}${attachedFile.uploaded ? " · on Colab" : ""}<button onclick="attachedFile=null;renderAttached();">×</button></span>`;
     }
 
-    function clearAttachment() {
-      attachedFile = null;
-      renderAttached();
-    }
-
-    async function setupDeepSeek() {
+    async function setupModel() {
       const model = document.getElementById("modelSelect").value;
+      const profile = getProfile();
       const session = document.getElementById("sessionName").value.trim();
-      setBusy(true, `Provisioning T4 & loading ${model} (1–2 min)...`, "busy");
+      setBusy(true, `Starting T4 & loading ${model} (${profile})...`, "busy");
       try {
         const res = await fetch("/api/deepseek/setup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model, session })
+          body: JSON.stringify({ model, profile, session })
         });
         const data = await res.json();
-        addTurn(`Setup ${model} on Colab T4 GPU`, data.ok ? `${model} · Ready` : "Setup Error", data.output, !data.ok, false);
-        setBusy(false, data.ok ? `${model} Ready on T4` : "Setup failed", data.ok ? "ready" : "");
+        addTurn(`Load ${model} (${profile})`, data.ok ? `${model} · Ready` : "Setup Error", data.output, !data.ok, false);
+        setBusy(false, data.ok ? `${model} Ready (${profile})` : "Setup failed", data.ok ? "ready" : "");
       } catch (e) {
-        addTurn(`Setup ${model}`, "Error", String(e), true, false);
         setBusy(false, "Setup error");
       }
     }
 
     async function refreshStatus() {
-      setBusy(true, "Checking Colab status...", "busy");
+      const profile = getProfile();
+      setBusy(true, `Checking ${profile}...`, "busy");
       try {
-        const res = await fetch("/api/status");
+        const res = await fetch(`/api/status?profile=${encodeURIComponent(profile)}`);
         const data = await res.json();
-        const out = `=== Sessions ===\n${data.sessions.output}\n\n=== Usage ===\n${data.usage.output}`;
-        addTurn("Colab Runtime Status", "status", out, false, false);
-        const hasSession = !data.sessions.output.includes("No active sessions");
-        setBusy(false, hasSession ? "Colab session active" : "No active session", hasSession ? "ready" : "");
+        const out = `=== Account: ${profile} ===\n${data.sessions.output}\n\n=== Usage ===\n${data.usage.output}`;
+        addTurn(`Status (${profile})`, profile, out, false, false);
+        const active = !data.sessions.output.includes("No active sessions");
+        setBusy(false, `${profile}: ${active ? "Active" : "No session"}`, active ? "ready" : "");
       } catch (e) {
-        setBusy(false, "Status check failed");
+        setBusy(false, "Status failed");
       }
     }
 
-    async function stopAll() {
-      setBusy(true, "Stopping Colab sessions...", "busy");
+    async function runAction(action) {
+      const profile = getProfile();
+      const session = document.getElementById("sessionName").value.trim();
+      setBusy(true, `Running ${action} (${profile})...`, "busy");
       try {
         const res = await fetch("/api/action", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "stop_all" })
+          body: JSON.stringify({ action, profile, session })
         });
         const data = await res.json();
-        addTurn("Stop All Colab Sessions", "stopped", data.output, !data.ok, false);
-        setBusy(false, "Sessions stopped");
+        addTurn(`${action} (${profile})`, profile, data.output, !data.ok, false);
+        setBusy(false, `${profile} · Done`);
       } catch (e) {
-        setBusy(false, "Error stopping sessions");
+        setBusy(false, "Action failed");
       }
     }
 
-    async function sendChat() {
+    async function sendPrompt() {
       const rawMsg = promptEl.value.trim();
       if (!rawMsg) return;
+      const profile = getProfile();
       const session = document.getElementById("sessionName").value.trim();
       const model = document.getElementById("modelSelect").value;
 
@@ -761,52 +883,70 @@
       if (attachedFile && attachedFile.textContent) {
         fullPrompt = `[Attached file: ${attachedFile.name}]\n\`\`\`\n${attachedFile.textContent}\n\`\`\`\n\n${rawMsg}`;
         displayQ = `${rawMsg} (${attachedFile.name})`;
-      } else if (attachedFile) {
-        displayQ = `${rawMsg} (${attachedFile.name})`;
       }
-
       promptEl.value = "";
-      clearAttachment();
+      attachedFile = null;
+      renderAttached();
 
-      if (mode === "deepseek" && !rawMsg.startsWith("!") && !rawMsg.startsWith("/")) {
+      if (category === "ask") {
         chatHistory.push({ role: "user", content: fullPrompt });
-        setBusy(true, `${model} is thinking...`, "busy");
+        setBusy(true, `${model} thinking (${profile})...`, "busy");
         try {
           const res = await fetch("/api/deepseek/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model, messages: chatHistory, session })
+            body: JSON.stringify({ model, messages: chatHistory, profile, session })
           });
           const data = await res.json();
           if (data.ok) {
             chatHistory.push({ role: "assistant", content: data.reply });
-            addTurn(displayQ, `${model} · T4`, data.reply, false, true);
-            setBusy(false, `${model} Ready on T4`, "ready");
+            addTurn(displayQ, `${model} · ${profile}`, data.reply, false, true);
+            setBusy(false, `${model} Ready (${profile})`, "ready");
           } else {
             chatHistory.pop();
             addTurn(displayQ, "Error", data.output, true, false);
-            setBusy(false, "Error (check T4 setup)");
+            setBusy(false, "Error (Load model first)");
           }
         } catch (e) {
           chatHistory.pop();
-          addTurn(displayQ, "Error", String(e), true, false);
           setBusy(false, "Request error");
         }
         return;
       }
 
-      setBusy(true, "Running on Colab...", "busy");
+      if (category === "image" || category === "audio" || category === "video") {
+        setBusy(true, `Generating ${category} on T4 (${profile})...`, "busy");
+        try {
+          const res = await fetch(`/api/media/${category}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: rawMsg, profile, session })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            addTurn(displayQ, `${category} · ${profile}`, data.output, false, true, { type: category, url: data.url });
+            setBusy(false, `${category} ready`, "ready");
+          } else {
+            addTurn(displayQ, "Error", data.output, true, false);
+            setBusy(false, `${category} failed`);
+          }
+        } catch (e) {
+          setBusy(false, "Media error");
+        }
+        return;
+      }
+
+      setBusy(true, `Running ${category} (${profile})...`, "busy");
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: rawMsg, mode, session })
+          body: JSON.stringify({ message: rawMsg, mode: category, profile, session })
         });
         const data = await res.json();
-        addTurn(displayQ, mode, data.output, !data.ok, false);
+        addTurn(displayQ, `${category} · ${profile}`, data.output, !data.ok, false);
         setBusy(false, "Done", "ready");
       } catch (e) {
-        addTurn(displayQ, "Error", String(e), true, false);
         setBusy(false, "Error");
       }
     }
@@ -814,9 +954,12 @@
     promptEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        sendChat();
+        sendPrompt();
       }
     });
+
+    setCategory("ask");
+    loadProfiles();
   </script>
 </body>
 </html>

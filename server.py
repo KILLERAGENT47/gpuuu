@@ -1,25 +1,61 @@
 #!/usr/bin/env python3
-"""Minimal web chat/REPL interface for google-colab-cli + DeepSeek on Colab T4 GPU."""
+"""Web server for google-colab-cli: multi-account profiles, Ask & Coding, Image, Audio, and Video on T4 GPU."""
 import base64
 import http.server
 import json
+import mimetypes
 import os
+import re
 import shlex
 import subprocess
 import tempfile
+import time
+import uuid
 from pathlib import Path
 
 PORT = int(os.environ.get("COLAB_CHAT_PORT", "8765"))
 BASE_DIR = Path(__file__).resolve().parent
-ALLOWED_MODELS = {"deepseek-r1:8b", "deepseek-r1:7b", "deepseek-r1:14b"}
+PROFILES_DIR = Path.home() / ".colab-chat-profiles"
+OUTPUTS_DIR = BASE_DIR / "outputs"
+OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+PROFILES_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_MODELS = {
+    "deepseek-r1:8b",
+    "deepseek-r1:7b",
+    "deepseek-r1:14b",
+    "qwen2.5-coder:14b",
+    "qwen2.5-coder:7b",
+    "deepseek-coder-v2:16b",
+}
+
+# Pending OAuth processes keyed by profile name
+PENDING_OAUTH = {}
 
 
-def run_colab(args, timeout=120):
+def safe_profile(name):
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", (name or "default").strip())
+    return cleaned or "default"
+
+
+def profile_env_and_args(profile):
     env = os.environ.copy()
     env["PYTHON_KEYRING_BACKEND"] = "keyrings.alt.file.PlaintextKeyring"
+    extra_args = []
+    if profile != "default":
+        pdir = PROFILES_DIR / profile
+        data_dir = pdir / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        env["XDG_DATA_HOME"] = str(data_dir)
+        extra_args = ["--config", str(pdir / "colab-config.json")]
+    return env, extra_args
+
+
+def run_colab(args, profile="default", timeout=120):
+    env, extra = profile_env_and_args(safe_profile(profile))
     try:
         proc = subprocess.run(
-            ["colab", *args],
+            ["colab", *extra, *args],
             env=env,
             capture_output=True,
             text=True,
@@ -33,7 +69,7 @@ def run_colab(args, timeout=120):
         return {"ok": False, "code": -1, "output": str(exc)}
 
 
-def exec_python_on_colab(code, session="", timeout=120):
+def exec_python_on_colab(code, profile="default", session="", timeout=120):
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tmp:
         tmp.write(code)
         tmp_path = tmp.name
@@ -41,12 +77,31 @@ def exec_python_on_colab(code, session="", timeout=120):
         args = ["exec", "-f", tmp_path, "--timeout", str(timeout)]
         if session:
             args += ["-s", session]
-        return run_colab(args, timeout=timeout + 15)
+        return run_colab(args, profile=profile, timeout=timeout + 15)
     finally:
         try:
             os.unlink(tmp_path)
         except OSError:
             pass
+
+
+def ensure_t4_session(profile="default", session=""):
+    sess_check = run_colab(["sessions"], profile=profile, timeout=20)
+    if "No active sessions" in sess_check.get("output", "") or not sess_check.get("ok"):
+        args = ["new", "--gpu", "T4"]
+        if session:
+            args += ["-s", session]
+        return run_colab(args, profile=profile, timeout=120)
+    return {"ok": True, "output": sess_check.get("output", "")}
+
+
+def list_profiles():
+    names = ["default"]
+    if PROFILES_DIR.exists():
+        for p in sorted(PROFILES_DIR.iterdir()):
+            if p.is_dir() and p.name != "default":
+                names.append(p.name)
+    return names
 
 
 class ColabChatHandler(http.server.BaseHTTPRequestHandler):
@@ -68,10 +123,32 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(html)
             return
 
-        if self.path == "/api/status":
-            usage = run_colab(["usage"], timeout=20)
-            sessions = run_colab(["sessions"], timeout=20)
-            self._send_json(200, {"usage": usage, "sessions": sessions})
+        if self.path.startswith("/outputs/"):
+            fname = os.path.basename(self.path[len("/outputs/"):])
+            fpath = OUTPUTS_DIR / fname
+            if not fpath.is_file():
+                self._send_json(404, {"error": "File not found"})
+                return
+            ctype, _ = mimetypes.guess_type(str(fpath))
+            data = fpath.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if self.path == "/api/profiles":
+            self._send_json(200, {"profiles": list_profiles()})
+            return
+
+        if self.path.startswith("/api/status"):
+            profile = "default"
+            if "profile=" in self.path:
+                profile = safe_profile(self.path.split("profile=", 1)[1].split("&", 1)[0])
+            usage = run_colab(["usage"], profile=profile, timeout=20)
+            sessions = run_colab(["sessions"], profile=profile, timeout=20)
+            self._send_json(200, {"profile": profile, "usage": usage, "sessions": sessions})
             return
 
         self._send_json(404, {"error": "Not found"})
@@ -85,25 +162,76 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "output": "Invalid JSON"})
             return
 
+        profile = safe_profile(data.get("profile", "default"))
+        session = (data.get("session") or "").strip()
+
+        if self.path == "/api/profiles/login":
+            if profile in PENDING_OAUTH:
+                try:
+                    PENDING_OAUTH[profile].kill()
+                except Exception:
+                    pass
+            env, extra = profile_env_and_args(profile)
+            proc = subprocess.Popen(
+                ["colab", *extra, "--auth=oauth2", "usage"],
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            PENDING_OAUTH[profile] = proc
+            url_found = ""
+            lines = []
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                line = proc.stdout.readline()
+                if not line:
+                    if proc.poll() is not None:
+                        break
+                    continue
+                lines.append(line.strip())
+                m = re.search(r"https://accounts\.google\.com/\S+", line)
+                if m:
+                    url_found = m.group(0)
+                    break
+                if "Current balance:" in line:
+                    # Already logged in!
+                    PENDING_OAUTH.pop(profile, None)
+                    self._send_json(200, {"ok": True, "already_logged_in": True, "output": "\n".join(lines)})
+                    return
+            self._send_json(200, {"ok": bool(url_found), "url": url_found, "output": "\n".join(lines)})
+            return
+
+        if self.path == "/api/profiles/code":
+            code = (data.get("code") or "").strip()
+            proc = PENDING_OAUTH.get(profile)
+            if not proc or proc.poll() is not None:
+                self._send_json(400, {"ok": False, "output": "No active login flow for this profile. Click Add / Login first."})
+                return
+            try:
+                out, _ = proc.communicate(input=code + "\n", timeout=30)
+                PENDING_OAUTH.pop(profile, None)
+                self._send_json(200, {"ok": proc.returncode == 0, "output": (out or "").strip()})
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "output": str(exc)})
+            return
+
         if self.path == "/api/action":
             action = data.get("action", "")
-            session = (data.get("session") or "").strip()
             if action == "new_t4":
-                args = ["new", "--gpu", "T4"]
-                if session:
-                    args += ["-s", session]
-                res = run_colab(args, timeout=120)
+                args = ["new", "--gpu", "T4"] + (["-s", session] if session else [])
+                res = run_colab(args, profile=profile, timeout=120)
             elif action == "new_cpu":
-                args = ["new"]
-                if session:
-                    args += ["-s", session]
-                res = run_colab(args, timeout=120)
+                args = ["new"] + (["-s", session] if session else [])
+                res = run_colab(args, profile=profile, timeout=120)
             elif action == "sessions":
-                res = run_colab(["sessions"], timeout=20)
+                res = run_colab(["sessions"], profile=profile, timeout=20)
             elif action == "usage":
-                res = run_colab(["usage"], timeout=20)
+                res = run_colab(["usage"], profile=profile, timeout=20)
             elif action == "stop_all":
-                res = run_colab(["stop", "--all"], timeout=30)
+                res = run_colab(["stop", "--all"], profile=profile, timeout=30)
             else:
                 res = {"ok": False, "output": f"Unknown action: {action}"}
             self._send_json(200, res)
@@ -112,7 +240,6 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/upload":
             filename = os.path.basename((data.get("filename") or "upload.bin").strip()) or "upload.bin"
             content_b64 = data.get("content_b64") or ""
-            session = (data.get("session") or "").strip()
             try:
                 raw_bytes = base64.b64decode(content_b64)
             except Exception as exc:
@@ -122,48 +249,32 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
                 local_path = os.path.join(tmpdir, filename)
                 with open(local_path, "wb") as f:
                     f.write(raw_bytes)
-                args = ["upload", local_path]
-                if session:
-                    args += ["-s", session]
-                res = run_colab(args, timeout=120)
+                args = ["upload", local_path] + (["-s", session] if session else [])
+                res = run_colab(args, profile=profile, timeout=120)
             self._send_json(200, res)
             return
 
         if self.path == "/api/deepseek/setup":
-            model = (data.get("model") or "deepseek-r1:8b").strip()
+            model = (data.get("model") or "qwen2.5-coder:14b").strip()
             if model not in ALLOWED_MODELS:
                 self._send_json(400, {"ok": False, "output": f"Unsupported model: {model}"})
                 return
-            session = (data.get("session") or "").strip()
-
-            # Ensure an active Colab session exists; if not, create a T4 GPU session.
-            sess_check = run_colab(["sessions"], timeout=20)
-            logs = []
-            if "No active sessions" in sess_check.get("output", "") or not sess_check.get("ok"):
-                args = ["new", "--gpu", "T4"]
-                if session:
-                    args += ["-s", session]
-                created = run_colab(args, timeout=120)
-                logs.append("[new T4 session]\n" + created.get("output", ""))
-                if not created.get("ok"):
-                    self._send_json(200, {"ok": False, "code": created.get("code", -1), "output": "\n".join(logs)})
-                    return
+            ensured = ensure_t4_session(profile=profile, session=session)
+            if not ensured.get("ok"):
+                self._send_json(200, ensured)
+                return
 
             setup_code = f"""
-import os, shutil, subprocess, time, urllib.request
+import shutil, subprocess, time, urllib.request
 
 def run(cmd):
     print(f"$ {{cmd}}", flush=True)
     p = subprocess.run(cmd, shell=True, text=True, capture_output=True)
-    if p.stdout:
-        print(p.stdout.strip(), flush=True)
-    if p.stderr:
-        print(p.stderr.strip(), flush=True)
-    if p.returncode != 0:
-        raise RuntimeError(f"Command failed ({{p.returncode}}): {{cmd}}")
+    if p.stdout: print(p.stdout.strip(), flush=True)
+    if p.stderr: print(p.stderr.strip(), flush=True)
+    if p.returncode != 0: raise RuntimeError(f"Command failed ({{p.returncode}}): {{cmd}}")
 
 run("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true")
-
 if not shutil.which("ollama"):
     run("curl -fsSL https://ollama.com/install.sh | sh")
 
@@ -175,38 +286,30 @@ def ollama_up():
         return False
 
 if not ollama_up():
-    subprocess.Popen(
-        ["ollama", "serve"],
-        stdout=open("/tmp/ollama.log", "w"),
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
+    subprocess.Popen(["ollama", "serve"], stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
     for _ in range(30):
-        if ollama_up():
-            break
+        if ollama_up(): break
         time.sleep(1)
     else:
         raise RuntimeError("Ollama server failed to start")
 
 run("ollama pull {model}")
-print("DEEPSEEK_READY:{model}", flush=True)
+print("MODEL_READY:{model}", flush=True)
 """
-            res = exec_python_on_colab(setup_code, session=session, timeout=300)
-            logs.append(res.get("output", ""))
+            res = exec_python_on_colab(setup_code, profile=profile, session=session, timeout=300)
             self._send_json(200, {
-                "ok": res.get("ok", False) and f"DEEPSEEK_READY:{model}" in res.get("output", ""),
+                "ok": res.get("ok", False) and f"MODEL_READY:{model}" in res.get("output", ""),
                 "code": res.get("code", -1),
-                "output": "\n\n".join(logs).strip(),
+                "output": res.get("output", ""),
             })
             return
 
         if self.path == "/api/deepseek/chat":
-            model = (data.get("model") or "deepseek-r1:8b").strip()
+            model = (data.get("model") or "qwen2.5-coder:14b").strip()
             if model not in ALLOWED_MODELS:
                 self._send_json(400, {"ok": False, "output": f"Unsupported model: {model}"})
                 return
             messages = data.get("messages") or []
-            session = (data.get("session") or "").strip()
             if not messages:
                 self._send_json(400, {"ok": False, "output": "No messages provided"})
                 return
@@ -214,43 +317,150 @@ print("DEEPSEEK_READY:{model}", flush=True)
             payload_json = json.dumps({"model": model, "messages": messages, "stream": False})
             chat_code = f"""
 import json, urllib.request
-
 payload = {payload_json!r}.encode("utf-8")
-req = urllib.request.Request(
-    "http://127.0.0.1:11434/api/chat",
-    data=payload,
-    headers={{"Content-Type": "application/json"}},
-    method="POST",
-)
+req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=payload, headers={{"Content-Type": "application/json"}}, method="POST")
 try:
     with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        print("__CHAT_JSON__" + json.dumps({{"ok": True, "reply": data.get("message", {{}}).get("content", "")}}))
+        d = json.loads(resp.read().decode("utf-8"))
+        print("__CHAT_JSON__" + json.dumps({{"ok": True, "reply": d.get("message", {{}}).get("content", "")}}))
 except Exception as e:
     print("__CHAT_JSON__" + json.dumps({{"ok": False, "output": str(e)}}))
 """
-            res = exec_python_on_colab(chat_code, session=session, timeout=190)
-            raw_out = res.get("output", "")
-            for line in raw_out.splitlines():
+            res = exec_python_on_colab(chat_code, profile=profile, session=session, timeout=190)
+            for line in res.get("output", "").splitlines():
                 if line.startswith("__CHAT_JSON__"):
                     try:
-                        parsed = json.loads(line[len("__CHAT_JSON__"):])
-                        self._send_json(200, parsed)
+                        self._send_json(200, json.loads(line[len("__CHAT_JSON__"):]))
                         return
                     except Exception:
                         pass
-            self._send_json(200, {"ok": False, "output": raw_out or "No response from Colab"})
+            self._send_json(200, {"ok": False, "output": res.get("output", "") or "No response from Colab"})
+            return
+
+        if self.path == "/api/media/image":
+            prompt = (data.get("prompt") or "").strip()
+            if not prompt:
+                self._send_json(400, {"ok": False, "output": "Prompt is required"})
+                return
+            ensured = ensure_t4_session(profile=profile, session=session)
+            if not ensured.get("ok"):
+                self._send_json(200, ensured)
+                return
+
+            remote_file = "/tmp/colab_out.png"
+            code = f"""
+import subprocess, sys
+try:
+    import diffusers, accelerate
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "diffusers", "transformers", "accelerate", "safetensors"])
+import torch
+from diffusers import StableDiffusionXLPipeline, EulerDiscreteScheduler
+from huggingface_hub import hf_hub_download
+from safetensors.torch import load_file
+
+base = "stabilityai/stable-diffusion-xl-base-1.0"
+repo = "ByteDance/SDXL-Lightning"
+ckpt = "sdxl_lightning_4step_unet.safetensors"
+pipe = StableDiffusionXLPipeline.from_pretrained(base, torch_dtype=torch.float16, variant="fp16").to("cuda")
+pipe.unet.load_state_dict(load_file(hf_hub_download(repo, ckpt), device="cuda"))
+pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config, timestep_spacing="trailing")
+img = pipe({prompt!r}, num_inference_steps=4, guidance_scale=0).images[0]
+img.save({remote_file!r})
+print("MEDIA_READY", flush=True)
+"""
+            res = exec_python_on_colab(code, profile=profile, session=session, timeout=300)
+            if not res.get("ok") or "MEDIA_READY" not in res.get("output", ""):
+                self._send_json(200, {"ok": False, "output": res.get("output", "Image generation failed")})
+                return
+            local_name = f"img_{uuid.uuid4().hex[:8]}.png"
+            dl = run_colab(["download", remote_file, str(OUTPUTS_DIR / local_name)] + (["-s", session] if session else []), profile=profile, timeout=60)
+            if not dl.get("ok"):
+                self._send_json(200, {"ok": False, "output": dl.get("output", "Download failed")})
+                return
+            self._send_json(200, {"ok": True, "url": f"/outputs/{local_name}", "output": f"Generated with SDXL-Lightning on T4 ({profile})"})
+            return
+
+        if self.path == "/api/media/audio":
+            prompt = (data.get("prompt") or "").strip()
+            if not prompt:
+                self._send_json(400, {"ok": False, "output": "Prompt is required"})
+                return
+            ensured = ensure_t4_session(profile=profile, session=session)
+            if not ensured.get("ok"):
+                self._send_json(200, ensured)
+                return
+
+            remote_file = "/tmp/colab_out.wav"
+            code = f"""
+import subprocess, sys
+try:
+    import scipy, transformers
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "transformers", "scipy", "accelerate"])
+import scipy.io.wavfile, torch
+from transformers import pipeline
+synth = pipeline("text-to-audio", "facebook/musicgen-small", device=0, torch_dtype=torch.float16)
+music = synth({prompt!r}, forward_params={{"do_sample": True, "max_new_tokens": 256}})
+scipy.io.wavfile.write({remote_file!r}, rate=music["sampling_rate"], data=music["audio"])
+print("MEDIA_READY", flush=True)
+"""
+            res = exec_python_on_colab(code, profile=profile, session=session, timeout=300)
+            if not res.get("ok") or "MEDIA_READY" not in res.get("output", ""):
+                self._send_json(200, {"ok": False, "output": res.get("output", "Audio generation failed")})
+                return
+            local_name = f"audio_{uuid.uuid4().hex[:8]}.wav"
+            dl = run_colab(["download", remote_file, str(OUTPUTS_DIR / local_name)] + (["-s", session] if session else []), profile=profile, timeout=60)
+            if not dl.get("ok"):
+                self._send_json(200, {"ok": False, "output": dl.get("output", "Download failed")})
+                return
+            self._send_json(200, {"ok": True, "url": f"/outputs/{local_name}", "output": f"Generated with MusicGen-Small on T4 ({profile})"})
+            return
+
+        if self.path == "/api/media/video":
+            prompt = (data.get("prompt") or "").strip()
+            if not prompt:
+                self._send_json(400, {"ok": False, "output": "Prompt is required"})
+                return
+            ensured = ensure_t4_session(profile=profile, session=session)
+            if not ensured.get("ok"):
+                self._send_json(200, ensured)
+                return
+
+            remote_file = "/tmp/colab_out.mp4"
+            code = f"""
+import subprocess, sys
+try:
+    import diffusers, imageio
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "diffusers", "transformers", "accelerate", "imageio[ffmpeg]"])
+import torch
+from diffusers import DiffusionPipeline
+from diffusers.utils import export_to_video
+pipe = DiffusionPipeline.from_pretrained("damo-vilab/text-to-video-ms-1.7b", torch_dtype=torch.float16, variant="fp16").to("cuda")
+pipe.enable_model_cpu_offload()
+frames = pipe({prompt!r}, num_inference_steps=20, num_frames=16).frames[0]
+export_to_video(frames, {remote_file!r}, fps=8)
+print("MEDIA_READY", flush=True)
+"""
+            res = exec_python_on_colab(code, profile=profile, session=session, timeout=360)
+            if not res.get("ok") or "MEDIA_READY" not in res.get("output", ""):
+                self._send_json(200, {"ok": False, "output": res.get("output", "Video generation failed")})
+                return
+            local_name = f"video_{uuid.uuid4().hex[:8]}.mp4"
+            dl = run_colab(["download", remote_file, str(OUTPUTS_DIR / local_name)] + (["-s", session] if session else []), profile=profile, timeout=90)
+            if not dl.get("ok"):
+                self._send_json(200, {"ok": False, "output": dl.get("output", "Download failed")})
+                return
+            self._send_json(200, {"ok": True, "url": f"/outputs/{local_name}", "output": f"Generated with Text-to-Video 1.7B on T4 ({profile})"})
             return
 
         if self.path == "/api/chat":
             message = (data.get("message") or "").strip()
             mode = data.get("mode", "python")
-            session = (data.get("session") or "").strip()
-
             if not message:
                 self._send_json(400, {"ok": False, "output": "Empty message"})
                 return
-
             if message.startswith("/") or mode == "cli":
                 cmd_text = message.lstrip("/")
                 if cmd_text.startswith("colab "):
@@ -260,18 +470,14 @@ except Exception as e:
                 except ValueError as e:
                     self._send_json(200, {"ok": False, "output": f"Parse error: {e}"})
                     return
-                res = run_colab(parts, timeout=120)
-                self._send_json(200, res)
+                self._send_json(200, run_colab(parts, profile=profile, timeout=120))
                 return
-
             if message.startswith("!") or mode == "shell":
                 shell_cmd = message[1:].strip() if message.startswith("!") else message
                 code = f"import subprocess\nr = subprocess.run({shell_cmd!r}, shell=True, text=True, capture_output=True)\nprint(r.stdout, end='')\nif r.stderr: print(r.stderr, end='')"
             else:
                 code = message
-
-            res = exec_python_on_colab(code, session=session, timeout=120)
-            self._send_json(200, res)
+            self._send_json(200, exec_python_on_colab(code, profile=profile, session=session, timeout=120))
             return
 
         self._send_json(404, {"error": "Not found"})
@@ -282,5 +488,5 @@ except Exception as e:
 
 if __name__ == "__main__":
     server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), ColabChatHandler)
-    print(f"Colab Chat UI listening on http://localhost:{PORT}", flush=True)
+    print(f"Colab Studio listening on http://localhost:{PORT}", flush=True)
     server.serve_forever()
