@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Colab Perplexity · DeepSeek T4</title>
+  <style>
+    :root {
+      --bg: #191a1a;
+      --sidebar: #141515;
+      --surface: #202222;
+      --surface-hover: #262828;
+      --border: #2e3030;
+      --text: #ececec;
+      --muted: #9ca3af;
+      --teal: #20b8cd;
+      --teal-dim: rgba(32, 184, 205, 0.14);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 272px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px;
+      gap: 16px;
+      overflow-y: auto;
+      flex-shrink: 0;
+      transition: margin-left 0.2s ease;
+    }
+    aside.collapsed { margin-left: -272px; }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+    .brand-name {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.busy { background: var(--warn); }
+
+    .new-thread-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .new-thread-btn:hover { background: var(--surface-hover); border-color: #3f4242; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    select, input.text-in {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input.text-in:focus { border-color: var(--teal); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: none;
+      background: var(--teal);
+      color: #0b1416;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn-ghost {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { color: var(--text); background: var(--surface-hover); }
+    .btn-ghost.danger:hover { color: var(--err); border-color: rgba(239,68,68,0.4); }
+
+    .specs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .spec-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .spec-item strong { color: var(--text); font-weight: 500; }
+
+    .mode-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .mode-pill {
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .mode-pill.active {
+      background: var(--teal-dim);
+      border-color: var(--teal);
+      color: var(--teal);
+      font-weight: 600;
+    }
+
+    /* Main area */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-width: 0;
+    }
+    .topbar {
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid transparent;
+    }
+    .toggle-sidebar {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .toggle-sidebar:hover { color: var(--text); }
+    .status-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Hero + Thread */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px 32px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .hero {
+      min-height: 62vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 22px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 520px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 680px;
+    }
+    .chip {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--teal); }
+
+    /* Thread items */
+    .turn {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .turn:last-child { border-bottom: none; }
+    .turn-q {
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+    }
+    .turn-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tag {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .tag.teal { color: var(--teal); border-color: rgba(32,184,205,0.35); background: var(--teal-dim); }
+    .tag.err { color: var(--err); border-color: rgba(239,68,68,0.4); }
+
+    details.think {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    details.think summary { cursor: pointer; font-weight: 500; }
+    details.think pre {
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .answer {
+      font-size: 15px;
+      line-height: 1.68;
+      color: var(--text);
+    }
+    .answer h2, .answer h3 { margin: 14px 0 6px; font-weight: 600; }
+    .answer p { margin: 8px 0; }
+    .answer ul, .answer ol { margin: 8px 0; padding-left: 22px; }
+    .answer code {
+      font-family: var(--mono);
+      font-size: 13px;
+      background: var(--surface);
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .answer pre {
+      background: #111212;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .answer pre code { background: transparent; padding: 0; }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 12px 24px 20px;
+      background: linear-gradient(to top, var(--bg) 75%, transparent);
+    }
+    .composer-box {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    .composer-box:focus-within { border-color: #464a4a; }
+    .attached-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .file-pill {
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--teal);
+    }
+    .file-pill button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: 13px;
+    }
+    textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      resize: none;
+      outline: none;
+      min-height: 26px;
+      max-height: 180px;
+      line-height: 1.5;
+    }
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .left-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { color: var(--text); border-color: #464a4a; }
+    .send-btn {
+      background: var(--teal);
+      color: #0b1416;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (max-width: 780px) {
+      aside { position: fixed; z-index: 20; height: 100vh; }
+      .hero h1 { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand-row">
+      <div class="brand-name">
+        <span id="readyDot" class="dot"></span>
+        <span>Colab Perplexity</span>
+      </div>
+    </div>
+
+    <button class="new-thread-btn" onclick="newThread()">+ New Thread</button>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>Soft Model</span>
+        <span id="modelBadge">T4 16GB</span>
+      </div>
+      <select id="modelSelect">
+        <option value="deepseek-r1:8b" selected>DeepSeek-R1 8B (Best for T4)</option>
+        <option value="deepseek-r1:7b">DeepSeek-R1 7B (Faster)</option>
+        <option value="deepseek-r1:14b">DeepSeek-R1 14B (Smarter · ~10GB)</option>
+      </select>
+      <button id="setupBtn" class="btn-primary" onclick="setupDeepSeek()">Start T4 &amp; Load Model</button>
+      <div class="btn-row">
+        <button class="btn-ghost" onclick="refreshStatus()">Check Status</button>
+        <button class="btn-ghost danger" onclick="stopAll()">Stop GPU</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>T4 GPU Specs &amp; Limits</span></div>
+      <div class="specs-list">
+        <div class="spec-item"><span>GPU</span><strong>NVIDIA T4 (16 GB)</strong></div>
+        <div class="spec-item"><span>RAM / Disk</span><strong>~12.7 GB / ~78 GB</strong></div>
+        <div class="spec-item"><span>Max Session</span><strong>~12 hrs (90m idle)</strong></div>
+        <div class="spec-item"><span>Storage</span><strong>Ephemeral (resets)</strong></div>
+        <div class="spec-item"><span>Can do</span><strong>LLMs, SDXL, Playwright</strong></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>Mode</span></div>
+      <div class="mode-pills">
+        <button class="mode-pill active" data-mode="deepseek" onclick="setMode('deepseek')">Ask AI</button>
+        <button class="mode-pill" data-mode="python" onclick="setMode('python')">Python</button>
+        <button class="mode-pill" data-mode="shell" onclick="setMode('shell')">Shell (!)</button>
+        <button class="mode-pill" data-mode="cli" onclick="setMode('cli')">Colab CLI</button>
+      </div>
+      <input id="sessionName" class="text-in" placeholder="Session name (optional)" />
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button class="toggle-sidebar" onclick="toggleSidebar()">☰ Panel</button>
+      <div class="status-pill">
+        <span id="statusText">Idle · Click "Start T4 &amp; Load Model"</span>
+      </div>
+    </div>
+
+    <div id="scrollArea" class="scroll-area">
+      <div id="thread" class="container">
+        <div id="hero" class="hero">
+          <h1>What do you want to explore?</h1>
+          <p>Powered by open DeepSeek-R1 running on your Google Colab T4 GPU. Upload files, ask questions, or run code.</p>
+          <div class="chips">
+            <button class="chip" onclick="useChip('Explain how a T4 GPU runs DeepSeek-R1 in 4-bit quantization')">How does T4 run DeepSeek?</button>
+            <button class="chip" onclick="useChip('Write a Python Playwright script for headless browser automation')">Headless Chrome automation</button>
+            <button class="chip" onclick="useChip('How can I run Stable Diffusion XL on this 16GB T4 GPU?')">Photo rendering on T4</button>
+            <button class="chip" onclick="useChip('Summarize the file I attached')">Analyze uploaded file</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer-box">
+        <div id="attachedBar" class="attached-bar" style="display:none;"></div>
+        <textarea id="prompt" rows="2" placeholder="Ask anything... (Attach a file to chat about it or upload to Colab VM)"></textarea>
+        <div class="composer-actions">
+          <div class="left-tools">
+            <input id="fileInput" type="file" style="display:none;" onchange="handleFileSelect(event)" />
+            <button class="icon-btn" onclick="document.getElementById('fileInput').click()">+ Upload File</button>
+            <span id="activeModeLabel" style="font-size:12px;color:var(--muted);">Mode: Ask AI</span>
+          </div>
+          <button id="sendBtn" class="send-btn" onclick="sendChat()">Ask →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let mode = "deepseek";
+    let chatHistory = [];
+    let attachedFile = null; // { name, textContent }
+
+    const threadEl = document.getElementById("thread");
+    const heroEl = document.getElementById("hero");
+    const scrollArea = document.getElementById("scrollArea");
+    const promptEl = document.getElementById("prompt");
+    const sendBtn = document.getElementById("sendBtn");
+    const setupBtn = document.getElementById("setupBtn");
+    const statusText = document.getElementById("statusText");
+    const readyDot = document.getElementById("readyDot");
+    const attachedBar = document.getElementById("attachedBar");
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+    }
+
+    function setMode(next) {
+      mode = next;
+      document.querySelectorAll(".mode-pill").forEach(p => {
+        p.classList.toggle("active", p.dataset.mode === next);
+      });
+      const labels = { deepseek: "Ask AI", python: "Python", shell: "Shell (!)", cli: "Colab CLI" };
+      document.getElementById("activeModeLabel").textContent = `Mode: ${labels[next]}`;
+      promptEl.placeholder = next === "deepseek"
+        ? "Ask anything..."
+        : next === "python"
+        ? "Write Python code to execute on Colab..."
+        : next === "shell"
+        ? "Enter shell command (e.g. nvidia-smi)..."
+        : "Enter colab CLI command (e.g. sessions, usage)...";
+    }
+
+    function setBusy(busy, label, dotState = "") {
+      sendBtn.disabled = busy;
+      setupBtn.disabled = busy;
+      statusText.textContent = label;
+      readyDot.className = "dot" + (dotState ? " " + dotState : "");
+    }
+
+    function newThread() {
+      chatHistory = [];
+      threadEl.innerHTML = "";
+      threadEl.appendChild(heroEl);
+      heroEl.style.display = "flex";
+    }
+
+    function useChip(text) {
+      promptEl.value = text;
+      promptEl.focus();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderMarkdown(md) {
+      const codeBlocks = [];
+      let text = md.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
+        return `@@CODE_${idx}@@`;
+      });
+      text = escapeHtml(text);
+      text = text.replace(/^### (.+)$/gm, "<h3>$1</h3>");
+      text = text.replace(/^## (.+)$/gm, "<h2>$1</h2>");
+      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+      text = text.replace(/^\s*[-*] (.+)$/gm, "<li>$1</li>");
+      text = text.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      text = `<p>${text}</p>`.replace(/<p><(h2|h3|ul|pre)/g, "<$1").replace(/<\/(h2|h3|ul|pre)><\/p>/g, "</$1>");
+      codeBlocks.forEach((html, i) => {
+        text = text.replace(`@@CODE_${i}@@`, html);
+      });
+      return text;
+    }
+
+    function addTurn(question, badge, answerText, isErr = false, isRich = true) {
+      if (heroEl.parentNode) heroEl.style.display = "none";
+      const turn = document.createElement("div");
+      turn.className = "turn";
+
+      const qDiv = document.createElement("div");
+      qDiv.className = "turn-q";
+      qDiv.textContent = question;
+      turn.appendChild(qDiv);
+
+      const meta = document.createElement("div");
+      meta.className = "turn-meta";
+      meta.innerHTML = `<span class="tag ${isErr ? "err" : "teal"}">${escapeHtml(badge)}</span>`;
+      turn.appendChild(meta);
+
+      let bodyText = answerText || "";
+      if (isRich) {
+        const thinkMatch = bodyText.match(/<think>([\s\S]*?)<\/think>/);
+        if (thinkMatch) {
+          const details = document.createElement("details");
+          details.className = "think";
+          details.innerHTML = `<summary>View reasoning</summary><pre>${escapeHtml(thinkMatch[1].trim())}</pre>`;
+          turn.appendChild(details);
+          bodyText = bodyText.replace(/<think>[\s\S]*?<\/think>/, "").trim();
+        }
+        const ans = document.createElement("div");
+        ans.className = "answer";
+        ans.innerHTML = renderMarkdown(bodyText || "(empty reply)");
+        turn.appendChild(ans);
+      } else {
+        const ans = document.createElement("div");
+        ans.className = "answer";
+        ans.innerHTML = `<pre><code>${escapeHtml(bodyText || "(no output)")}</code></pre>`;
+        turn.appendChild(ans);
+      }
+
+      threadEl.appendChild(turn);
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    async function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const session = document.getElementById("sessionName").value.trim();
+      setBusy(true, `Uploading ${file.name} to Colab...`, "busy");
+
+      // Read text if small text/code file so DeepSeek can also read it directly
+      let textContent = null;
+      if (file.size < 120000 && /\.(txt|md|py|json|csv|js|ts|html|css|log|yaml|yml)$/i.test(file.name)) {
+        textContent = await file.text();
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const b64 = reader.result.split(",")[1] || "";
+        try {
+          const res = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: file.name, content_b64: b64, session })
+          });
+          const data = await res.json();
+          attachedFile = { name: file.name, textContent, uploaded: data.ok };
+          renderAttached();
+          setBusy(false, data.ok ? `Uploaded ${file.name} to Colab` : `Attached locally (start T4 to upload to VM)`, data.ok ? "ready" : "");
+        } catch (e) {
+          attachedFile = { name: file.name, textContent, uploaded: false };
+          renderAttached();
+          setBusy(false, "File attached to prompt");
+        }
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+
+    function renderAttached() {
+      if (!attachedFile) {
+        attachedBar.style.display = "none";
+        attachedBar.innerHTML = "";
+        return;
+      }
+      attachedBar.style.display = "flex";
+      attachedBar.innerHTML = `<span class="file-pill">${escapeHtml(attachedFile.name)}${attachedFile.uploaded ? " · on Colab" : ""}<button onclick="clearAttachment()">×</button></span>`;
+    }
+
+    function clearAttachment() {
+      attachedFile = null;
+      renderAttached();
+    }
+
+    async function setupDeepSeek() {
+      const model = document.getElementById("modelSelect").value;
+      const session = document.getElementById("sessionName").value.trim();
+      setBusy(true, `Provisioning T4 & loading ${model} (1–2 min)...`, "busy");
+      try {
+        const res = await fetch("/api/deepseek/setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model, session })
+        });
+        const data = await res.json();
+        addTurn(`Setup ${model} on Colab T4 GPU`, data.ok ? `${model} · Ready` : "Setup Error", data.output, !data.ok, false);
+        setBusy(false, data.ok ? `${model} Ready on T4` : "Setup failed", data.ok ? "ready" : "");
+      } catch (e) {
+        addTurn(`Setup ${model}`, "Error", String(e), true, false);
+        setBusy(false, "Setup error");
+      }
+    }
+
+    async function refreshStatus() {
+      setBusy(true, "Checking Colab status...", "busy");
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        const out = `=== Sessions ===\n${data.sessions.output}\n\n=== Usage ===\n${data.usage.output}`;
+        addTurn("Colab Runtime Status", "status", out, false, false);
+        const hasSession = !data.sessions.output.includes("No active sessions");
+        setBusy(false, hasSession ? "Colab session active" : "No active session", hasSession ? "ready" : "");
+      } catch (e) {
+        setBusy(false, "Status check failed");
+      }
+    }
+
+    async function stopAll() {
+      setBusy(true, "Stopping Colab sessions...", "busy");
+      try {
+        const res = await fetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "stop_all" })
+        });
+        const data = await res.json();
+        addTurn("Stop All Colab Sessions", "stopped", data.output, !data.ok, false);
+        setBusy(false, "Sessions stopped");
+      } catch (e) {
+        setBusy(false, "Error stopping sessions");
+      }
+    }
+
+    async function sendChat() {
+      const rawMsg = promptEl.value.trim();
+      if (!rawMsg) return;
+      const session = document.getElementById("sessionName").value.trim();
+      const model = document.getElementById("modelSelect").value;
+
+      let fullPrompt = rawMsg;
+      let displayQ = rawMsg;
+      if (attachedFile && attachedFile.textContent) {
+        fullPrompt = `[Attached file: ${attachedFile.name}]\n\`\`\`\n${attachedFile.textContent}\n\`\`\`\n\n${rawMsg}`;
+        displayQ = `${rawMsg} (${attachedFile.name})`;
+      } else if (attachedFile) {
+        displayQ = `${rawMsg} (${attachedFile.name})`;
+      }
+
+      promptEl.value = "";
+      clearAttachment();
+
+      if (mode === "deepseek" && !rawMsg.startsWith("!") && !rawMsg.startsWith("/")) {
+        chatHistory.push({ role: "user", content: fullPrompt });
+        setBusy(true, `${model} is thinking...`, "busy");
+        try {
+          const res = await fetch("/api/deepseek/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model, messages: chatHistory, session })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            chatHistory.push({ role: "assistant", content: data.reply });
+            addTurn(displayQ, `${model} · T4`, data.reply, false, true);
+            setBusy(false, `${model} Ready on T4`, "ready");
+          } else {
+            chatHistory.pop();
+            addTurn(displayQ, "Error", data.output, true, false);
+            setBusy(false, "Error (check T4 setup)");
+          }
+        } catch (e) {
+          chatHistory.pop();
+          addTurn(displayQ, "Error", String(e), true, false);
+          setBusy(false, "Request error");
+        }
+        return;
+      }
+
+      setBusy(true, "Running on Colab...", "busy");
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: rawMsg, mode, session })
+        });
+        const data = await res.json();
+        addTurn(displayQ, mode, data.output, !data.ok, false);
+        setBusy(false, "Done", "ready");
+      } catch (e) {
+        addTurn(displayQ, "Error", String(e), true, false);
+        setBusy(false, "Error");
+      }
+    }
+
+    promptEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+  </script>
+</body>
+</html>
