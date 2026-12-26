@@ -7,9 +7,12 @@ import mimetypes
 import os
 import re
 import shlex
+import sqlite3
 import subprocess
 import tempfile
+import threading
 import time
+import urllib.parse
 import uuid
 from pathlib import Path
 
@@ -17,6 +20,9 @@ PORT = int(os.environ.get("COLAB_CHAT_PORT", "8765"))
 BASE_DIR = Path(__file__).resolve().parent
 PROFILES_DIR = Path.home() / ".colab-chat-profiles"
 OUTPUTS_DIR = BASE_DIR / "outputs"
+SWARM_DB = BASE_DIR / "swarm.db"
+SWARM_TOKEN = os.environ.get("SWARM_TOKEN", "")
+SWARM_LOCK = threading.Lock()
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 PROFILES_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -31,6 +37,34 @@ ALLOWED_MODELS = {
 
 # Pending OAuth processes keyed by profile name
 PENDING_OAUTH = {}
+
+
+def init_swarm_db():
+    with sqlite3.connect(SWARM_DB) as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS swarm_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                goal TEXT,
+                prompt TEXT NOT NULL,
+                model TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                worker_id TEXT DEFAULT '',
+                result TEXT DEFAULT '',
+                lease_until REAL DEFAULT 0,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )"""
+        )
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS swarm_workers (
+                worker_id TEXT PRIMARY KEY,
+                last_seen REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'idle'
+            )"""
+        )
+
+
+init_swarm_db()
 
 
 def safe_profile(name):
@@ -151,6 +185,65 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {"profile": profile, "usage": usage, "sessions": sessions})
             return
 
+        if self.path == "/worker.py":
+            data = (BASE_DIR / "worker.py").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/x-python; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if self.path == "/api/swarm/state":
+            now = time.time()
+            with SWARM_LOCK, sqlite3.connect(SWARM_DB) as conn:
+                conn.row_factory = sqlite3.Row
+                conn.execute(
+                    "UPDATE swarm_tasks SET status='pending', worker_id='', lease_until=0, updated_at=? WHERE status='running' AND lease_until < ?",
+                    (now, now),
+                )
+                tasks = [dict(r) for r in conn.execute("SELECT * FROM swarm_tasks ORDER BY id DESC LIMIT 50").fetchall()]
+                workers = [dict(r) for r in conn.execute("SELECT * FROM swarm_workers ORDER BY last_seen DESC").fetchall()]
+            for w in workers:
+                w["online"] = (now - w["last_seen"]) < 30
+            self._send_json(200, {"tasks": tasks, "workers": workers})
+            return
+
+        if self.path.startswith("/api/swarm/next"):
+            if SWARM_TOKEN and self.headers.get("X-Worker-Token", "") != SWARM_TOKEN:
+                self._send_json(401, {"error": "Invalid worker token"})
+                return
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            worker_id = (qs.get("worker_id") or ["worker"])[0][:64]
+            now = time.time()
+            with SWARM_LOCK, sqlite3.connect(SWARM_DB) as conn:
+                conn.row_factory = sqlite3.Row
+                conn.execute(
+                    "UPDATE swarm_tasks SET status='pending', worker_id='', lease_until=0, updated_at=? WHERE status='running' AND lease_until < ?",
+                    (now, now),
+                )
+                row = conn.execute("SELECT * FROM swarm_tasks WHERE status='pending' ORDER BY id ASC LIMIT 1").fetchone()
+                if row:
+                    conn.execute(
+                        "UPDATE swarm_tasks SET status='running', worker_id=?, lease_until=?, updated_at=? WHERE id=?",
+                        (worker_id, now + 120, now, row["id"]),
+                    )
+                    conn.execute(
+                        "INSERT INTO swarm_workers (worker_id, last_seen, status) VALUES (?, ?, 'running') ON CONFLICT(worker_id) DO UPDATE SET last_seen=excluded.last_seen, status='running'",
+                        (worker_id, now),
+                    )
+                    task = dict(row)
+                    task["status"] = "running"
+                    task["worker_id"] = worker_id
+                else:
+                    conn.execute(
+                        "INSERT INTO swarm_workers (worker_id, last_seen, status) VALUES (?, ?, 'idle') ON CONFLICT(worker_id) DO UPDATE SET last_seen=excluded.last_seen, status='idle'",
+                        (worker_id, now),
+                    )
+                    task = None
+            self._send_json(200, {"task": task})
+            return
+
         self._send_json(404, {"error": "Not found"})
 
     def do_POST(self):
@@ -164,6 +257,57 @@ class ColabChatHandler(http.server.BaseHTTPRequestHandler):
 
         profile = safe_profile(data.get("profile", "default"))
         session = (data.get("session") or "").strip()
+
+        if self.path == "/api/swarm/dispatch":
+            goal = (data.get("goal") or "").strip()
+            model = (data.get("model") or "qwen2.5-coder:14b").strip()
+            if model not in ALLOWED_MODELS:
+                model = "qwen2.5-coder:14b"
+            subtasks = [s.strip() for s in (data.get("subtasks") or []) if isinstance(s, str) and s.strip()]
+            if not subtasks and goal:
+                subtasks = [line.strip() for line in goal.splitlines() if line.strip()]
+            if not subtasks:
+                self._send_json(400, {"ok": False, "output": "No tasks provided"})
+                return
+            now = time.time()
+            created_ids = []
+            with SWARM_LOCK, sqlite3.connect(SWARM_DB) as conn:
+                for p in subtasks:
+                    cur = conn.execute(
+                        "INSERT INTO swarm_tasks (goal, prompt, model, status, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?)",
+                        (goal, p, model, now, now),
+                    )
+                    created_ids.append(cur.lastrowid)
+            self._send_json(200, {"ok": True, "created_ids": created_ids, "count": len(created_ids)})
+            return
+
+        if self.path == "/api/swarm/result":
+            if SWARM_TOKEN and self.headers.get("X-Worker-Token", "") != SWARM_TOKEN:
+                self._send_json(401, {"ok": False, "output": "Invalid worker token"})
+                return
+            task_id = data.get("task_id")
+            worker_id = (data.get("worker_id") or "")[:64]
+            status = data.get("status") if data.get("status") in ("done", "failed") else "done"
+            result = data.get("result") or ""
+            now = time.time()
+            with SWARM_LOCK, sqlite3.connect(SWARM_DB) as conn:
+                conn.execute(
+                    "UPDATE swarm_tasks SET status=?, worker_id=?, result=?, lease_until=0, updated_at=? WHERE id=?",
+                    (status, worker_id, result, now, task_id),
+                )
+                if worker_id:
+                    conn.execute(
+                        "INSERT INTO swarm_workers (worker_id, last_seen, status) VALUES (?, ?, 'idle') ON CONFLICT(worker_id) DO UPDATE SET last_seen=excluded.last_seen, status='idle'",
+                        (worker_id, now),
+                    )
+            self._send_json(200, {"ok": True})
+            return
+
+        if self.path == "/api/swarm/clear":
+            with SWARM_LOCK, sqlite3.connect(SWARM_DB) as conn:
+                conn.execute("DELETE FROM swarm_tasks")
+            self._send_json(200, {"ok": True})
+            return
 
         if self.path == "/api/profiles/login":
             if profile in PENDING_OAUTH:

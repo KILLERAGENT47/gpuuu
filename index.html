@@ -460,12 +460,30 @@
           <button class="cat-tab" data-cat="image" onclick="setCategory('image')">Generate Image</button>
           <button class="cat-tab" data-cat="audio" onclick="setCategory('audio')">Generate Audio</button>
           <button class="cat-tab" data-cat="video" onclick="setCategory('video')">Generate Video</button>
+          <button class="cat-tab" data-cat="swarm" onclick="setCategory('swarm')">Swarm Hub</button>
         </div>
       </div>
       <div class="status-pill" id="statusText">Idle · Account: default</div>
     </div>
 
     <div id="scrollArea" class="scroll-area">
+      <div id="swarmBoard" class="container" style="display:none;">
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-title">
+            <span>Connected Workers</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-ghost" onclick="refreshSwarm()">Refresh</button>
+              <button class="btn-ghost danger" onclick="clearSwarm()">Clear Tasks</button>
+            </div>
+          </div>
+          <div id="workerList" style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);">No workers polling yet.</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">
+            Run on any friend's Colab or terminal to join:
+            <pre style="margin:6px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;overflow-x:auto;"><code id="joinCmd">curl -sSL http://localhost:8765/worker.py | python3 - --hub http://localhost:8765</code></pre>
+          </div>
+        </div>
+        <div id="swarmTasks" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
       <div id="thread" class="container">
         <div id="hero" class="hero">
           <h1 id="heroTitle">Ask or code with your Colab T4</h1>
@@ -542,6 +560,13 @@
           "Steam rising from a hot coffee cup in a sunlit cafe"
         ]
       },
+      swarm: {
+        title: "Swarm Coordinator Hub",
+        sub: "Dispatch tasks (one per line) to connected Colab workers.",
+        placeholder: "Enter tasks (one per line) to dispatch across connected workers...",
+        label: "Swarm Hub",
+        chips: ["Write a Python healthcheck script\nWrite a unit test for it"]
+      },
       python: {
         title: "Run Python on Colab",
         sub: "Executes Python directly in your active Colab session.",
@@ -567,6 +592,7 @@
 
     const threadEl = document.getElementById("thread");
     const heroEl = document.getElementById("hero");
+    const swarmBoard = document.getElementById("swarmBoard");
     const scrollArea = document.getElementById("scrollArea");
     const promptEl = document.getElementById("prompt");
     const sendBtn = document.getElementById("sendBtn");
@@ -574,6 +600,7 @@
     const statusText = document.getElementById("statusText");
     const readyDot = document.getElementById("readyDot");
     const attachedBar = document.getElementById("attachedBar");
+    let swarmTimer = null;
 
     function getProfile() {
       return document.getElementById("profileSelect").value || "default";
@@ -593,6 +620,15 @@
       document.querySelectorAll(".cat-tab").forEach(t => {
         t.classList.toggle("active", t.dataset.cat === cat);
       });
+      const isSwarm = cat === "swarm";
+      swarmBoard.style.display = isSwarm ? "block" : "none";
+      threadEl.style.display = isSwarm ? "none" : "block";
+      if (swarmTimer) { clearInterval(swarmTimer); swarmTimer = null; }
+      if (isSwarm) {
+        document.getElementById("joinCmd").textContent = `curl -sSL ${location.origin}/worker.py | python3 - --hub ${location.origin}`;
+        refreshSwarm();
+        swarmTimer = setInterval(refreshSwarm, 4000);
+      }
       const cfg = HERO_CONFIG[cat] || HERO_CONFIG.ask;
       document.getElementById("heroTitle").textContent = cfg.title;
       document.getElementById("heroSub").textContent = cfg.sub;
@@ -936,6 +972,23 @@
         return;
       }
 
+      if (category === "swarm") {
+        setBusy(true, "Dispatching tasks to Swarm Hub...", "busy");
+        try {
+          const res = await fetch("/api/swarm/dispatch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ goal: rawMsg, model })
+          });
+          const data = await res.json();
+          await refreshSwarm();
+          setBusy(false, data.ok ? `Dispatched ${data.count} task(s)` : "Dispatch failed", data.ok ? "ready" : "");
+        } catch (e) {
+          setBusy(false, "Dispatch error");
+        }
+        return;
+      }
+
       setBusy(true, `Running ${category} (${profile})...`, "busy");
       try {
         const res = await fetch("/api/chat", {
@@ -949,6 +1002,38 @@
       } catch (e) {
         setBusy(false, "Error");
       }
+    }
+
+    async function refreshSwarm() {
+      try {
+        const res = await fetch("/api/swarm/state");
+        const data = await res.json();
+        const wl = document.getElementById("workerList");
+        const workers = data.workers || [];
+        wl.innerHTML = workers.length
+          ? workers.map(w => `<span class="tag ${w.online ? "teal" : ""}">${escapeHtml(w.worker_id)} · ${w.online ? w.status : "offline"}</span>`).join(" ")
+          : "No workers polling yet.";
+
+        const tl = document.getElementById("swarmTasks");
+        const tasks = data.tasks || [];
+        tl.innerHTML = tasks.length
+          ? tasks.map(t => `
+            <div class="panel">
+              <div class="panel-title">
+                <span>Task #${t.id} · ${escapeHtml(t.model)}</span>
+                <span class="tag ${t.status === "done" ? "teal" : t.status === "failed" ? "err" : ""}">${escapeHtml(t.status)}${t.worker_id ? " · " + escapeHtml(t.worker_id) : ""}</span>
+              </div>
+              <div style="font-size:14px;font-weight:500;">${escapeHtml(t.prompt)}</div>
+              ${t.result ? `<div class="answer">${renderMarkdown(t.result)}</div>` : ""}
+            </div>
+          `).join("")
+          : `<div style="color:var(--muted);font-size:13px;">No tasks queued. Enter tasks below (one per line) to dispatch to workers.</div>`;
+      } catch (e) {}
+    }
+
+    async function clearSwarm() {
+      await fetch("/api/swarm/clear", { method: "POST" });
+      refreshSwarm();
     }
 
     promptEl.addEventListener("keydown", (e) => {
