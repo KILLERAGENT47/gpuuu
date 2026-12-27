@@ -28,9 +28,19 @@
       color: var(--text);
       font-family: var(--sans);
       height: 100vh;
+      height: 100dvh;
       display: flex;
       overflow: hidden;
     }
+
+    .backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 25;
+    }
+    .backdrop.show { display: block; }
 
     aside {
       width: 280px;
@@ -45,6 +55,16 @@
       transition: transform 0.2s ease, margin-left 0.2s ease;
     }
     aside.collapsed { margin-left: -280px; }
+    .close-drawer {
+      display: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
 
     .brand-row {
       display: flex;
@@ -160,6 +180,7 @@
       display: flex;
       flex-direction: column;
       height: 100vh;
+      height: 100dvh;
       min-width: 0;
     }
     .topbar {
@@ -171,15 +192,16 @@
       border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
     }
-    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .toggle-sidebar {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
       border-radius: 8px;
       padding: 5px 10px;
-      font-size: 12px;
+      font-size: 14px;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .toggle-sidebar:hover { color: var(--text); }
 
@@ -191,7 +213,10 @@
       border-radius: 10px;
       border: 1px solid var(--border);
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
+    .category-tabs::-webkit-scrollbar { display: none; }
     .cat-tab {
       padding: 6px 12px;
       border-radius: 7px;
@@ -301,7 +326,8 @@
       gap: 10px;
       max-width: 540px;
     }
-    .media-card img, .media-card video { width: 100%; border-radius: 8px; }
+    .media-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: var(--bg); }
+    .media-card video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: var(--bg); }
     .media-card audio { width: 100%; }
     .media-card a.dl-link {
       align-self: flex-start;
@@ -311,7 +337,19 @@
     }
     .media-card a.dl-link:hover { text-decoration: underline; }
 
-    .composer-wrap { padding: 12px 24px 18px; }
+    .skeleton-line {
+      height: 14px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--surface) 25%, #2a2d2d 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .composer-wrap { padding: 12px 24px calc(18px + env(safe-area-inset-bottom)); }
     .composer-box {
       max-width: 780px;
       margin: 0 auto;
@@ -374,18 +412,38 @@
     .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-width: 780px) {
-      aside { position: fixed; z-index: 30; height: 100vh; }
-      .hero h1 { font-size: 24px; }
+      aside {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 30;
+        height: 100dvh;
+        transform: translateX(-100%);
+        margin-left: 0 !important;
+      }
+      aside.open { transform: translateX(0); }
+      .close-drawer { display: inline-block; }
+      .topbar { padding: 8px 12px; gap: 8px; }
+      .status-pill { width: 100%; text-align: center; font-size: 11.5px; }
+      .scroll-area { padding: 14px 14px 20px; }
+      .composer-wrap { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+      .hero { min-height: 46vh; }
+      .hero h1 { font-size: 23px; }
+      .turn-q { font-size: 18px; }
+      input, select, textarea { font-size: 16px !important; }
+      button, .cat-tab { min-height: 38px; }
     }
   </style>
 </head>
 <body>
+  <div id="backdrop" class="backdrop" onclick="closeSidebar()"></div>
   <aside id="sidebar">
     <div class="brand-row">
       <div class="brand-name">
         <span id="readyDot" class="dot"></span>
         <span>gpuuu Studio</span>
       </div>
+      <button class="close-drawer" onclick="closeSidebar()">×</button>
     </div>
 
     <button class="new-thread-btn" onclick="newThread()">+ New Thread</button>
@@ -607,7 +665,43 @@
     }
 
     function toggleSidebar() {
-      document.getElementById("sidebar").classList.toggle("collapsed");
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("backdrop");
+      if (window.innerWidth <= 780) {
+        const opening = !sb.classList.contains("open");
+        sb.classList.toggle("open", opening);
+        bd.classList.toggle("show", opening);
+      } else {
+        sb.classList.toggle("collapsed");
+      }
+    }
+
+    function closeSidebar() {
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("backdrop").classList.remove("show");
+    }
+
+    function showSkeleton(question) {
+      if (heroEl.parentNode) heroEl.style.display = "none";
+      const el = document.createElement("div");
+      el.id = "activeSkeleton";
+      el.className = "turn";
+      el.innerHTML = `
+        <div class="turn-q">${escapeHtml(question)}</div>
+        <div class="turn-meta"><span class="tag teal">working...</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-width:520px;">
+          <div class="skeleton-line" style="width:92%;"></div>
+          <div class="skeleton-line" style="width:76%;"></div>
+          <div class="skeleton-line" style="width:58%;"></div>
+        </div>
+      `;
+      threadEl.appendChild(el);
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    function removeSkeleton() {
+      const el = document.getElementById("activeSkeleton");
+      if (el) el.remove();
     }
 
     function toggleAddAccount() {
@@ -617,6 +711,7 @@
 
     function setCategory(cat) {
       category = cat;
+      closeSidebar();
       document.querySelectorAll(".cat-tab").forEach(t => {
         t.classList.toggle("active", t.dataset.cat === cat);
       });
@@ -927,6 +1022,7 @@
       if (category === "ask") {
         chatHistory.push({ role: "user", content: fullPrompt });
         setBusy(true, `${model} thinking (${profile})...`, "busy");
+        showSkeleton(displayQ);
         try {
           const res = await fetch("/api/deepseek/chat", {
             method: "POST",
@@ -934,6 +1030,7 @@
             body: JSON.stringify({ model, messages: chatHistory, profile, session })
           });
           const data = await res.json();
+          removeSkeleton();
           if (data.ok) {
             chatHistory.push({ role: "assistant", content: data.reply });
             addTurn(displayQ, `${model} · ${profile}`, data.reply, false, true);
@@ -944,6 +1041,7 @@
             setBusy(false, "Error (Load model first)");
           }
         } catch (e) {
+          removeSkeleton();
           chatHistory.pop();
           setBusy(false, "Request error");
         }
@@ -952,6 +1050,7 @@
 
       if (category === "image" || category === "audio" || category === "video") {
         setBusy(true, `Generating ${category} on T4 (${profile})...`, "busy");
+        showSkeleton(displayQ);
         try {
           const res = await fetch(`/api/media/${category}`, {
             method: "POST",
@@ -959,6 +1058,7 @@
             body: JSON.stringify({ prompt: rawMsg, profile, session })
           });
           const data = await res.json();
+          removeSkeleton();
           if (data.ok) {
             addTurn(displayQ, `${category} · ${profile}`, data.output, false, true, { type: category, url: data.url });
             setBusy(false, `${category} ready`, "ready");
@@ -967,6 +1067,7 @@
             setBusy(false, `${category} failed`);
           }
         } catch (e) {
+          removeSkeleton();
           setBusy(false, "Media error");
         }
         return;
