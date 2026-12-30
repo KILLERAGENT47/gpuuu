@@ -17,7 +17,7 @@ def http_json(url, data=None, token="", timeout=30):
     body = json.dumps(data).encode("utf-8") if data is not None else None
     req = urllib.request.Request(url, data=body, headers=headers, method="POST" if data is not None else "GET")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        return json.loads(resp.read(2 * 1024 * 1024).decode("utf-8"))
 
 
 def run_ollama(ollama_url, model, prompt):
@@ -66,12 +66,15 @@ def main():
                 )
                 print(f"[worker:{args.worker_id}] Completed task #{task_id}", flush=True)
             except Exception as exc:
-                http_json(
-                    f"{hub}/api/swarm/result",
-                    data={"task_id": task_id, "worker_id": args.worker_id, "status": "failed", "result": str(exc)},
-                    token=args.token,
-                    timeout=20,
-                )
+                try:
+                    http_json(
+                        f"{hub}/api/swarm/result",
+                        data={"task_id": task_id, "worker_id": args.worker_id, "status": "failed", "result": str(exc)},
+                        token=args.token,
+                        timeout=20,
+                    )
+                except Exception as report_exc:
+                    print(f"[worker:{args.worker_id}] Failed to report error for #{task_id}: {report_exc}", flush=True)
                 print(f"[worker:{args.worker_id}] Failed task #{task_id}: {exc}", flush=True)
 
         except urllib.error.URLError as exc:

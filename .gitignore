@@ -4,4 +4,13 @@ __pycache__/
 .env
 *.log
 swarm.db
+chats.db
+*.db-wal
+*.db-shm
 outputs/
+backups/
+.venv/
+.colab-chat-profiles/
+saved_key.txt
+drive_config.json
+.secret.key

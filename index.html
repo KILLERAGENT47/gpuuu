@@ -3,178 +3,345 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>gpuuu · Colab T4 Studio</title>
+  <title>gpuuu — Colab T4 Studio</title>
   <style>
     :root {
-      --bg: #191a1a;
-      --sidebar: #141515;
-      --surface: #202222;
-      --surface-hover: #272929;
-      --border: #2e3131;
-      --text: #ececec;
-      --muted: #9ca3af;
-      --teal: #20b8cd;
-      --teal-dim: rgba(32, 184, 205, 0.14);
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --err: #ef4444;
-      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --bg: #faf7f0;
+      --surface: #ffffff;
+      --rail: #f2eee5;
+      --ink: #111111;
+      --muted: #52525b;
+      --yellow: #ffe500;
+      --yellow-hover: #f0d800;
+      --mint: #7bf1a8;
+      --cyan: #67e8f9;
+      --pink: #ff8fa3;
+      --border-w: 2px;
+      --border: var(--border-w) solid var(--ink);
+      --shadow: 4px 4px 0 var(--ink);
+      --shadow-sm: 2px 2px 0 var(--ink);
+      --sans: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: 120ms cubic-bezier(0.2, 0, 0, 1);
+      --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-family: var(--sans);
       height: 100vh;
       height: 100dvh;
-      display: flex;
       overflow: hidden;
     }
+    body { display: flex; }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 2px;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
 
     .backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(17, 17, 17, 0.45);
       z-index: 25;
     }
     .backdrop.show { display: block; }
 
-    aside {
-      width: 280px;
-      background: var(--sidebar);
-      border-right: 1px solid var(--border);
+    /* Left Sidebar */
+    aside#sidebar {
+      width: 288px;
+      background: var(--rail);
+      border-right: var(--border);
       display: flex;
       flex-direction: column;
-      padding: 14px;
-      gap: 14px;
+      padding: var(--s3);
+      gap: var(--s3);
       overflow-y: auto;
       flex-shrink: 0;
-      transition: transform 0.2s ease, margin-left 0.2s ease;
+      transition: transform var(--ease), margin-left var(--ease);
     }
-    aside.collapsed { margin-left: -280px; }
-    .close-drawer {
-      display: none;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 16px;
-      cursor: pointer;
-    }
+    aside#sidebar.collapsed { margin-left: -288px; }
 
     .brand-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 2px 4px;
+      gap: var(--s2);
     }
-    .brand-name {
-      font-size: 16px;
-      font-weight: 600;
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s2);
+      background: var(--yellow);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 6px var(--s3);
+      font-weight: 700;
+      font-size: 15px;
       letter-spacing: -0.02em;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .dot.ready { background: var(--mint); }
+    .dot.busy { background: var(--pink); }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background-color var(--ease), transform var(--ease), box-shadow var(--ease);
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--bg); }
+    .icon-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+    .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.9; fill: none; }
+    .close-drawer { display: none; }
+
+    .user-strip {
       display: flex;
       align-items: center;
-      gap: 8px;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .dot.ready { background: var(--ok); }
-    .dot.busy { background: var(--warn); }
-
-    .new-thread-btn {
-      width: 100%;
-      padding: 9px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
+      justify-content: space-between;
+      gap: var(--s2);
       background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
+      border: var(--border);
+      padding: var(--s2) var(--s3);
+      font-size: 12px;
     }
-    .new-thread-btn:hover { background: var(--surface-hover); }
+    .user-info { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+    .user-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .panel {
+    .card {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: var(--s3);
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: var(--s2);
     }
-    .panel-title {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
+    .card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-    }
-    select, input.text-in {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      outline: none;
-    }
-    select:focus, input.text-in:focus { border-color: var(--teal); }
-
-    .btn-primary {
-      width: 100%;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: none;
-      background: var(--teal);
-      color: #0b1416;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .btn-ghost {
-      padding: 7px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--muted);
       font-size: 12px;
-      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.01em;
     }
-    .btn-ghost:hover { color: var(--text); background: var(--surface-hover); }
-    .btn-ghost.danger:hover { color: var(--err); border-color: rgba(239,68,68,0.4); }
 
-    .oauth-box {
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: var(--s2) var(--s3);
+      cursor: pointer;
+      transition: background-color var(--ease), transform var(--ease), box-shadow var(--ease);
+      text-decoration: none;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg); }
+    .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 4px var(--s2); font-size: 11.5px; }
+    .btn-yellow { background: var(--yellow); }
+    .btn-yellow:hover:not(:disabled) { background: var(--yellow-hover); }
+    .btn-cyan { background: var(--cyan); }
+    .btn-pink { background: var(--pink); }
+    .btn-mint { background: var(--mint); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+
+    select, input.in {
+      width: 100%;
+      border: var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 13px;
+      padding: var(--s2) var(--s3);
+    }
+    select:focus, input.in:focus { background: var(--surface); box-shadow: var(--shadow-sm); outline: none; }
+
+    /* Account dropdown */
+    .acc-dropdown { position: relative; }
+    .acc-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s2);
+      padding: var(--s2);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      background: var(--mint);
+      cursor: pointer;
+      text-align: left;
+    }
+    .acc-avatar {
+      width: 28px;
+      height: 28px;
+      border: var(--border);
+      background: var(--yellow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .acc-menu {
       display: none;
       flex-direction: column;
-      gap: 8px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border);
-      font-size: 12px;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      background: var(--surface);
+      margin-top: var(--s2);
+      max-height: 220px;
+      overflow-y: auto;
     }
-    .oauth-box a { color: var(--teal); word-break: break-all; }
+    .acc-menu.open { display: flex; }
+    .acc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 36px;
+      padding: var(--s2);
+      border-bottom: 1.5px solid var(--ink);
+      cursor: pointer;
+      font-size: 12.5px;
+      transition: background-color var(--ease);
+    }
+    .acc-item:last-child { border-bottom: none; }
+    .acc-item:hover { background: var(--bg); }
+    .acc-item.active { background: var(--cyan); font-weight: 700; }
 
-    .specs-list {
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1.5px solid var(--ink);
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .tag.cyan { background: var(--cyan); }
+    .tag.mint { background: var(--mint); }
+    .tag.pink { background: var(--pink); }
+    .tag.yellow { background: var(--yellow); }
+
+    .specs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .spec-box {
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+      padding: 6px var(--s2);
+    }
+    .spec-box span { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+    .spec-box strong { font-size: 12px; font-weight: 700; }
+
+    .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .mcat {
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 11.5px;
+      padding: 5px 2px;
+      cursor: pointer;
+    }
+    .mcat.active { background: var(--yellow); box-shadow: var(--shadow-sm); }
+
+    .prog-wrap {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+      padding: var(--s2);
+    }
+    .prog-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; }
+    .prog-bar { height: 10px; border: 1.5px solid var(--ink); background: var(--surface); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; background: var(--mint); transform-origin: left; transition: width 220ms ease; }
+
+    /* Lists, Skeletons & Empty States */
+    .thread-list, .files-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 168px;
+      overflow-y: auto;
+    }
+    .thread-item, .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px var(--s2);
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--ease);
+    }
+    .thread-item:hover, .file-row:hover { background: var(--surface); }
+    .thread-item.active { background: var(--yellow); font-weight: 700; box-shadow: var(--shadow-sm); }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+    .skel {
+      height: 32px;
+      border: 1.5px solid var(--ink);
+      background: #e5e1d8;
+      opacity: 0.7;
+    }
+    .empty-state {
+      border: 1.5px dashed var(--ink);
+      background: var(--bg);
+      padding: var(--s3);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--s2);
       font-size: 12px;
       color: var(--muted);
     }
-    .spec-item { display: flex; justify-content: space-between; gap: 8px; }
-    .spec-item strong { color: var(--text); font-weight: 500; }
 
+    /* Main Workspace */
     main {
       flex: 1;
       display: flex;
@@ -184,638 +351,1039 @@
       min-width: 0;
     }
     .topbar {
-      padding: 10px 18px;
+      padding: var(--s2) var(--s4);
+      border-bottom: var(--border);
+      background: var(--surface);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1px solid var(--border);
+      gap: var(--s2);
       flex-wrap: wrap;
     }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-    .toggle-sidebar {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 14px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .toggle-sidebar:hover { color: var(--text); }
-
-    .category-tabs {
+    .topbar-left { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 1; }
+    .tabs {
       display: flex;
-      gap: 4px;
-      background: var(--surface);
-      padding: 3px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-    }
-    .category-tabs::-webkit-scrollbar { display: none; }
-    .cat-tab {
-      padding: 6px 12px;
-      border-radius: 7px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12.5px;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .cat-tab.active {
-      background: var(--teal-dim);
-      color: var(--teal);
-    }
-    .status-pill {
-      font-size: 12px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .scroll-area { flex: 1; overflow-y: auto; padding: 20px 24px 32px; }
-    .container { max-width: 780px; margin: 0 auto; width: 100%; }
-
-    .hero {
-      min-height: 58vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      gap: 18px;
-    }
-    .hero h1 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.025em; }
-    .hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 520px; }
-    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 660px; }
-    .chip {
-      padding: 7px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 12.5px;
-      cursor: pointer;
-    }
-    .chip:hover { color: var(--text); border-color: var(--teal); }
-
-    .turn {
-      padding: 20px 0;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .turn:last-child { border-bottom: none; }
-    .turn-q { font-size: 20px; font-weight: 500; line-height: 1.35; }
-    .turn-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-    .tag {
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-    .tag.teal { color: var(--teal); border-color: rgba(32,184,205,0.35); background: var(--teal-dim); }
-    .tag.err { color: var(--err); border-color: rgba(239,68,68,0.4); }
-
-    details.think {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    details.think summary { cursor: pointer; font-weight: 500; }
-    details.think pre { margin: 8px 0 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }
-
-    .answer { font-size: 15px; line-height: 1.65; color: var(--text); }
-    .answer h2, .answer h3 { margin: 14px 0 6px; font-weight: 600; }
-    .answer p { margin: 8px 0; }
-    .answer ul { margin: 8px 0; padding-left: 22px; }
-    .answer code { font-family: var(--mono); font-size: 13px; background: var(--surface); padding: 2px 5px; border-radius: 5px; }
-    .answer pre {
-      background: #111212;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      overflow-x: auto;
-      font-family: var(--mono);
-      font-size: 13px;
-    }
-    .answer pre code { background: transparent; padding: 0; }
-
-    .media-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: 540px;
-    }
-    .media-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: var(--bg); }
-    .media-card video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: var(--bg); }
-    .media-card audio { width: 100%; }
-    .media-card a.dl-link {
-      align-self: flex-start;
-      color: var(--teal);
-      font-size: 12.5px;
-      text-decoration: none;
-    }
-    .media-card a.dl-link:hover { text-decoration: underline; }
-
-    .skeleton-line {
-      height: 14px;
-      border-radius: 6px;
-      background: linear-gradient(90deg, var(--surface) 25%, #2a2d2d 50%, var(--surface) 75%);
-      background-size: 200% 100%;
-      animation: shimmer 1.4s infinite;
-    }
-    @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
-
-    .composer-wrap { padding: 12px 24px calc(18px + env(safe-area-inset-bottom)); }
-    .composer-box {
-      max-width: 780px;
-      margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .attached-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-    .file-pill {
-      font-size: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px 8px;
-      display: inline-flex;
-      align-items: center;
       gap: 6px;
-      color: var(--teal);
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
     }
-    .file-pill button { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0; }
-    textarea {
-      width: 100%;
-      background: transparent;
-      border: none;
-      color: var(--text);
+    .tab {
+      border: var(--border);
+      background: var(--bg);
+      color: var(--ink);
       font-family: var(--sans);
-      font-size: 15px;
-      resize: none;
-      outline: none;
-      min-height: 26px;
-      max-height: 160px;
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 6px var(--s3);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--ease), box-shadow var(--ease);
+    }
+    .tab:hover { background: var(--surface); }
+    .tab.active { background: var(--yellow); box-shadow: var(--shadow-sm); font-weight: 700; }
+    .status-pill {
+      border: var(--border);
+      background: var(--bg);
+      box-shadow: var(--shadow-sm);
+      padding: 4px var(--s3);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--s5) var(--s4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .thread {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s4);
+    }
+
+    /* Hero */
+    .hero {
+      width: 100%;
+      max-width: 780px;
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s4);
+    }
+    .hero-banner {
+      background: var(--yellow);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: var(--s5);
+    }
+    .hero-banner h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+    .hero-banner p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.5; max-width: 64ch; }
+    .starter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
+    .starter {
+      border: var(--border);
+      box-shadow: var(--shadow);
+      background: var(--surface);
+      padding: var(--s4);
+      cursor: pointer;
+      text-align: left;
+      transition: transform var(--ease), background-color var(--ease);
+    }
+    .starter:hover { transform: translate(-2px, -2px); background: var(--bg); }
+    .starter strong { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--ink); }
+    .starter span { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .starter-dot { width: 10px; height: 10px; border: 1.5px solid var(--ink); display: inline-block; margin-right: 6px; }
+
+    /* Chat Turns */
+    .turn {
+      border: var(--border);
+      box-shadow: var(--shadow);
+      background: var(--surface);
+      padding: var(--s4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+    .turn-q {
+      font-size: 16px;
+      font-weight: 700;
+      padding-bottom: var(--s2);
+      border-bottom: 2px solid var(--ink);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .turn-meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+    .answer { font-size: 14.5px; line-height: 1.6; max-width: 72ch; word-break: break-word; }
+    .answer h2, .answer h3 { margin: var(--s3) 0 var(--s1); }
+    .answer p { margin: var(--s2) 0; }
+    .answer pre {
+      background: #18181b;
+      color: #f4f4f5;
+      border: var(--border);
+      padding: var(--s3);
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
       line-height: 1.5;
     }
-    .composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .left-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .icon-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      cursor: pointer;
+    .answer code {
+      font-family: var(--mono);
+      background: var(--rail);
+      border: 1px solid var(--ink);
+      padding: 1px 4px;
+      font-size: 12.5px;
     }
-    .icon-btn:hover { color: var(--text); }
-    .send-btn {
-      background: var(--teal);
-      color: #0b1416;
-      border: none;
-      border-radius: 10px;
-      padding: 7px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .answer pre code { background: transparent; border: none; padding: 0; }
 
-    @media (max-width: 780px) {
-      aside {
+    details.think {
+      border: 1.5px dashed var(--ink);
+      background: var(--bg);
+      padding: var(--s2) var(--s3);
+      font-size: 12.5px;
+    }
+    details.think summary { cursor: pointer; font-weight: 600; }
+    details.think pre { margin: var(--s2) 0 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }
+
+    /* Media Cards (explicit aspect ratio prevents CLS) */
+    .media-card { display: flex; flex-direction: column; gap: var(--s2); }
+    .media-frame {
+      width: 100%;
+      max-width: 560px;
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      background: var(--rail);
+      overflow: hidden;
+    }
+    .media-frame.is-image { aspect-ratio: 1 / 1; }
+    .media-frame.is-video { aspect-ratio: 16 / 9; }
+    .media-frame img, .media-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-card audio { width: 100%; max-width: 560px; }
+
+    /* Swarm View */
+    .swarm-panel { width: 100%; max-width: 820px; display: none; flex-direction: column; gap: var(--s3); }
+
+    /* Composer */
+    .composer-wrap {
+      padding: var(--s3) var(--s4) var(--s4);
+      border-top: var(--border);
+      background: var(--rail);
+      display: flex;
+      justify-content: center;
+    }
+    .composer {
+      width: 100%;
+      max-width: 820px;
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: var(--s3);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+    }
+    textarea {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: var(--sans);
+      font-size: 14.5px;
+      font-weight: 500;
+      min-height: 44px;
+      max-height: 140px;
+      background: transparent;
+      color: var(--ink);
+    }
+    .comp-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+    .comp-left { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+
+    /* Modals */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.6);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: var(--s4);
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: var(--s5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+    .err-box {
+      display: none;
+      border: 1.5px solid var(--ink);
+      background: var(--pink);
+      padding: var(--s2) var(--s3);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    /* Right Artifact Preview Drawer */
+    .preview-pane {
+      width: 420px;
+      background: var(--surface);
+      border-left: var(--border);
+      display: none;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .preview-pane.open { display: flex; }
+    .preview-head {
+      padding: var(--s2) var(--s3);
+      border-bottom: var(--border);
+      background: var(--yellow);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .preview-frame { flex: 1; width: 100%; border: none; background: var(--surface); }
+
+    @media (max-width: 960px) {
+      .preview-pane {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        z-index: 40;
+        border-left: none;
+      }
+    }
+    @media (max-width: 820px) {
+      aside#sidebar {
         position: fixed;
         top: 0;
         left: 0;
+        bottom: 0;
         z-index: 30;
-        height: 100dvh;
         transform: translateX(-100%);
         margin-left: 0 !important;
       }
-      aside.open { transform: translateX(0); }
-      .close-drawer { display: inline-block; }
-      .topbar { padding: 8px 12px; gap: 8px; }
-      .status-pill { width: 100%; text-align: center; font-size: 11.5px; }
-      .scroll-area { padding: 14px 14px 20px; }
-      .composer-wrap { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
-      .hero { min-height: 46vh; }
-      .hero h1 { font-size: 23px; }
-      .turn-q { font-size: 18px; }
-      input, select, textarea { font-size: 16px !important; }
-      button, .cat-tab { min-height: 38px; }
+      aside#sidebar.open { transform: translateX(0); }
+      .close-drawer { display: inline-flex; }
+      .starter-grid { grid-template-columns: 1fr; }
+      .scroll-area { padding: var(--s4) var(--s3); }
+      .composer-wrap { padding: var(--s2) var(--s3) var(--s3); }
+      .topbar { padding: var(--s2) var(--s3); }
+      .status-pill { width: 100%; text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 <body>
   <div id="backdrop" class="backdrop" onclick="closeSidebar()"></div>
-  <aside id="sidebar">
+
+  <aside id="sidebar" aria-label="Workspace controls">
     <div class="brand-row">
-      <div class="brand-name">
-        <span id="readyDot" class="dot"></span>
-        <span>gpuuu Studio</span>
+      <div class="brand-badge">
+        <span class="dot" id="readyDot" aria-hidden="true"></span>
+        <span>gpuuu</span>
       </div>
-      <button class="close-drawer" onclick="closeSidebar()">×</button>
+      <button class="icon-btn close-drawer" onclick="closeSidebar()" aria-label="Close sidebar">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
 
-    <button class="new-thread-btn" onclick="newThread()">+ New Thread</button>
-
-    <div class="panel">
-      <div class="panel-title"><span>Google Account</span></div>
-      <select id="profileSelect" onchange="refreshStatus()">
-        <option value="default">default</option>
-      </select>
-      <div class="btn-row">
-        <button class="btn-ghost" onclick="toggleAddAccount()">+ Add Account</button>
-        <button class="btn-ghost" onclick="refreshStatus()">Usage</button>
+    <div class="user-strip" id="userStrip">
+      <div class="user-info">
+        <span class="user-name" id="signedInName">Signed out</span>
+        <span class="tag" id="signedInRole">—</span>
       </div>
-      <div id="oauthBox" class="oauth-box">
-        <input id="newProfileName" class="text-in" placeholder="Account label (e.g. acc2)" />
-        <button class="btn-primary" onclick="startAccountLogin()">Get Google Login Link</button>
-        <div id="oauthLinkArea" style="display:none;">
-          <div style="color:var(--muted);margin-bottom:4px;">1. Open link &amp; approve:</div>
-          <a id="oauthLink" href="#" target="_blank">Open Google Login</a>
-          <input id="oauthCode" class="text-in" placeholder="2. Paste auth code here" style="margin-top:6px;" />
-          <button class="btn-primary" onclick="submitAccountCode()" style="margin-top:6px;">Save Account</button>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-sm btn-cyan admin-only" onclick="openUsersModal()">Users</button>
+        <button class="btn btn-sm" id="signOutBtn" onclick="logoutAuth()" style="display:none;">Sign out</button>
+      </div>
+    </div>
+
+    <button class="btn btn-yellow" onclick="newThread()">New chat</button>
+
+    <!-- Chats -->
+    <div class="card">
+      <div class="card-head">
+        <span>Chats</span>
+        <span class="tag tabular" id="chatCountTag">0</span>
+      </div>
+      <input id="threadSearch" class="in" placeholder="Search chats" aria-label="Search chats" oninput="onSearchInput()" style="font-size:12px;padding:6px 8px;" />
+      <div id="threadList" class="thread-list">
+        <div class="skel"></div>
+        <div class="skel"></div>
+      </div>
+      <button id="loadMoreChatsBtn" class="btn btn-sm" style="display:none;" onclick="loadThreads(false)">Load more</button>
+    </div>
+
+    <!-- Google Accounts -->
+    <div class="card">
+      <div class="card-head">
+        <span>Google account</span>
+        <button class="icon-btn" style="width:28px;height:28px;" onclick="refreshStatus(false, true)" aria-label="Refresh account status">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+      </div>
+      <select id="profileSelect" style="display:none;" aria-label="Active profile"><option value="default">default</option></select>
+      <div class="acc-dropdown">
+        <button class="acc-trigger" onclick="toggleAccMenu()" aria-expanded="false" id="accTriggerBtn">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <div class="acc-avatar" id="accAvatar">D</div>
+            <div style="min-width:0;">
+              <div id="accCurrentName" class="truncate" style="font-weight:700;font-size:13px;">default</div>
+              <div id="accCurrentSub" class="tabular" style="font-size:11px;font-weight:500;">Free · 0.00 CU</div>
+            </div>
+          </div>
+          <span style="font-weight:700;font-size:11px;" aria-hidden="true">▼</span>
+        </button>
+        <div id="accMenu" class="acc-menu">
+          <div id="accountList"><div class="skel" style="margin:6px;"></div></div>
+          <button class="btn btn-yellow editor-only" style="margin:8px;" onclick="openGoogleLoginModal()">Connect Google account</button>
         </div>
       </div>
+      <div class="specs-grid">
+        <div class="spec-box"><span>Balance</span><strong class="tabular" id="specBalance">—</strong></div>
+        <div class="spec-box"><span>Runtime</span><strong id="specRuntime">None</strong></div>
+        <div class="spec-box"><span>Tier</span><strong id="specKey">Free</strong></div>
+        <div class="spec-box"><span>Lock</span><strong id="specLock">Available</strong></div>
+      </div>
+      <button id="releaseLockBtn" class="btn btn-pink" style="display:none;" onclick="releaseSessionLock()">Unlock session</button>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">
-        <span>Ask &amp; Coding Model</span>
-        <span>T4 16GB</span>
+    <!-- Model Hub -->
+    <div class="card">
+      <div class="card-head">
+        <span>Model hub</span>
+        <span class="tag cyan tabular">16GB T4</span>
       </div>
-      <select id="modelSelect">
-        <option value="qwen2.5-coder:14b" selected>Qwen 2.5 Coder 14B (Best Coding)</option>
-        <option value="qwen2.5-coder:7b">Qwen 2.5 Coder 7B (Fast Coding)</option>
-        <option value="deepseek-r1:8b">DeepSeek-R1 8B (Reasoning)</option>
-        <option value="deepseek-r1:14b">DeepSeek-R1 14B (Deep Reasoning)</option>
-        <option value="deepseek-coder-v2:16b">DeepSeek Coder V2 16B</option>
+      <div class="cat-grid" role="group" aria-label="Filter models">
+        <button class="mcat active" onclick="filterModels('all', this)">All</button>
+        <button class="mcat" onclick="filterModels('coding', this)">Code</button>
+        <button class="mcat" onclick="filterModels('general', this)">Chat</button>
+        <button class="mcat" onclick="filterModels('images', this)">Img</button>
+      </div>
+      <select id="modelSelect" onchange="updateModelBench()" aria-label="Select model">
+        <optgroup label="Coding &amp; Agentic">
+          <option value="qwen2.5-coder:14b" data-cat="coding" data-bench="Best 4-bit Coding · ~9.5 GB VRAM">Qwen 2.5 Coder 14B</option>
+          <option value="batiai/nemotron-cascade-3" data-cat="coding" data-bench="NVIDIA Agentic (30B-A3B) · Tight 16GB fit">Nemotron Cascade 3</option>
+          <option value="nemotron-3-nano" data-cat="coding" data-bench="NVIDIA Hybrid MoE · Coding + Logic">Nemotron 3 Nano</option>
+          <option value="qwen2.5-coder:7b" data-cat="coding" data-bench="Fast Coding · ~5 GB VRAM">Qwen 2.5 Coder 7B</option>
+          <option value="deepseek-coder-v2:16b" data-cat="coding" data-bench="DeepSeek Coder V2 16B">DeepSeek Coder V2</option>
+        </optgroup>
+        <optgroup label="General &amp; Reasoning">
+          <option value="qwen3:14b" data-cat="general" data-bench="All-around reasoning · ~9.6 GB VRAM" selected>Qwen 3 14B (Recommended)</option>
+          <option value="deepseek-r1:14b" data-cat="general" data-bench="Deep math &amp; logic · ~9.5 GB">DeepSeek-R1 14B</option>
+          <option value="gemma3:12b" data-cat="general" data-bench="Fast general chat · ~8 GB">Gemma 3 12B</option>
+          <option value="deepseek-r1:8b" data-cat="general" data-bench="Light reasoning · ~5.5 GB">DeepSeek-R1 8B</option>
+        </optgroup>
+        <optgroup label="Images &amp; Vision">
+          <option value="sdxl-lightning" data-cat="images" data-bench="Fast 4-step SDXL · ~7 GB VRAM">SDXL-Lightning</option>
+          <option value="realvis-xl" data-cat="images" data-bench="Photorealism &amp; depth · ~10–12 GB VRAM">RealVisXL V4.0</option>
+          <option value="pony-v6-xl" data-cat="images" data-bench="Stylized &amp; character · ~10–12 GB VRAM">Pony Diffusion V6 XL</option>
+          <option value="animagine-xl" data-cat="images" data-bench="Anime &amp; illustration · ~10–12 GB VRAM">Animagine XL 3.1</option>
+          <option value="juggernaut-xl" data-cat="images" data-bench="SDXL + DPM++ Karras · ~10–12 GB VRAM">Juggernaut XL v9</option>
+          <option value="flux-schnell" data-cat="images" data-bench="12B depth &amp; detail · CPU offload">FLUX.1-schnell (12B)</option>
+          <option value="qwen2.5vl:7b" data-cat="images" data-bench="Vision &amp; image chat · ~6 GB">Qwen 2.5 VL 7B</option>
+        </optgroup>
+        <optgroup label="Uncensored">
+          <option value="dolphin3" data-cat="general" data-bench="Refusal-free 8B · ~5 GB VRAM">Dolphin 3.0 8B</option>
+          <option value="huihui_ai/qwen2.5-abliterated:14b" data-cat="coding" data-bench="Uncensored Qwen 14B · ~9.5 GB VRAM">Qwen 2.5 Abliterated 14B</option>
+        </optgroup>
       </select>
-      <button id="setupBtn" class="btn-primary" onclick="setupModel()">Start T4 &amp; Load Model</button>
-      <div class="btn-row">
-        <button class="btn-ghost" onclick="runAction('sessions')">Sessions</button>
-        <button class="btn-ghost danger" onclick="runAction('stop_all')">Stop GPU</button>
+      <div id="modelBenchInfo" style="font-size:11.5px;color:var(--muted);">All-around reasoning · ~9.6 GB VRAM</div>
+      <button id="setupBtn" class="btn btn-yellow editor-only" onclick="setupModel()">Start T4 and load model</button>
+      <div id="setupProgressBox" class="prog-wrap" role="status" aria-live="polite">
+        <div class="prog-top"><span class="tabular" id="setupProgPct">0%</span><span class="tabular" id="setupProgTime">Idle</span></div>
+        <div class="prog-bar"><div id="setupProgFill" class="prog-fill"></div></div>
+        <div id="setupProgStage" style="font-size:11px;font-weight:500;">Select a model and click Start T4 and load model</div>
+      </div>
+      <div class="btn-row admin-only">
+        <button class="btn btn-sm" onclick="runAction('sessions')">Sessions</button>
+        <button class="btn btn-sm btn-pink" onclick="runAction('stop_all')">Stop GPU</button>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title"><span>T4 Specs &amp; Limits</span></div>
-      <div class="specs-list">
-        <div class="spec-item"><span>GPU</span><strong>T4 · 16 GB VRAM</strong></div>
-        <div class="spec-item"><span>Free GPU</span><strong>~2–4 hrs/day</strong></div>
-        <div class="spec-item"><span>Free CPU</span><strong>2 vCPU · 12.7 GB</strong></div>
-        <div class="spec-item"><span>Idle Sleep</span><strong>~60–90 mins</strong></div>
+    <!-- Drive & Files -->
+    <div class="card">
+      <div class="card-head">
+        <span>Drive and files</span>
+        <button class="icon-btn" style="width:28px;height:28px;" onclick="loadSavedFiles(true)" aria-label="Refresh saved files">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
       </div>
+      <div class="admin-only" style="display:flex;gap:6px;">
+        <input id="driveFolderInput" class="in" placeholder="Drive folder URL" aria-label="Drive folder URL" style="font-size:12px;padding:6px 8px;" />
+        <button class="btn btn-cyan btn-sm" onclick="saveDriveFolder()">Set</button>
+      </div>
+      <div id="driveFolderStatus" style="font-size:11px;color:var(--muted);"></div>
+      <div id="savedFilesList" class="files-list">
+        <div class="skel"></div>
+      </div>
+      <button id="loadMoreFilesBtn" class="btn btn-sm" style="display:none;" onclick="loadSavedFiles(false)">Load more</button>
     </div>
 
-    <details class="panel">
-      <summary class="panel-title" style="cursor:pointer;">Developer Modes</summary>
-      <div class="btn-row" style="margin-top:8px;">
-        <button class="btn-ghost" onclick="setCategory('python')">Python</button>
-        <button class="btn-ghost" onclick="setCategory('shell')">Shell (!)</button>
+    <details class="card admin-only">
+      <summary class="card-head" style="cursor:pointer;">Admin console</summary>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="btn btn-sm" onclick="setCategory('python')">Python</button>
+        <button class="btn btn-sm" onclick="setCategory('shell')">Shell</button>
       </div>
-      <button class="btn-ghost" onclick="setCategory('cli')" style="margin-top:6px;">Colab CLI (/)</button>
-      <input id="sessionName" class="text-in" placeholder="Session name (opt)" style="margin-top:6px;" />
+      <button class="btn btn-sm" onclick="setCategory('cli')">Colab CLI</button>
+      <input id="sessionName" class="in" placeholder="Session name (optional)" aria-label="Colab session name" />
     </details>
   </aside>
 
   <main>
     <div class="topbar">
       <div class="topbar-left">
-        <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
-        <div class="category-tabs">
-          <button class="cat-tab active" data-cat="ask" onclick="setCategory('ask')">Ask &amp; Coding</button>
-          <button class="cat-tab" data-cat="image" onclick="setCategory('image')">Generate Image</button>
-          <button class="cat-tab" data-cat="audio" onclick="setCategory('audio')">Generate Audio</button>
-          <button class="cat-tab" data-cat="video" onclick="setCategory('video')">Generate Video</button>
-          <button class="cat-tab" data-cat="swarm" onclick="setCategory('swarm')">Swarm Hub</button>
+        <button class="icon-btn" onclick="toggleSidebar()" aria-label="Toggle sidebar">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="tabs" role="tablist" aria-label="Workspace mode">
+          <button class="tab active" role="tab" data-cat="ask" onclick="setCategory('ask')">Chat and code</button>
+          <button class="tab" role="tab" data-cat="image" onclick="setCategory('image')">Image</button>
+          <button class="tab" role="tab" data-cat="audio" onclick="setCategory('audio')">Audio</button>
+          <button class="tab" role="tab" data-cat="video" onclick="setCategory('video')">Video</button>
+          <button class="tab" role="tab" data-cat="swarm" onclick="setCategory('swarm')">Swarm</button>
         </div>
       </div>
-      <div class="status-pill" id="statusText">Idle · Account: default</div>
+      <div class="status-pill" id="statusText" role="status" aria-live="polite">Idle</div>
     </div>
 
-    <div id="scrollArea" class="scroll-area">
-      <div id="swarmBoard" class="container" style="display:none;">
-        <div class="panel" style="margin-bottom:16px;">
-          <div class="panel-title">
-            <span>Connected Workers</span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn-ghost" onclick="refreshSwarm()">Refresh</button>
-              <button class="btn-ghost danger" onclick="clearSwarm()">Clear Tasks</button>
-            </div>
+    <div class="scroll-area" id="scrollArea">
+      <div class="thread" id="thread">
+        <div class="hero" id="hero">
+          <div class="hero-banner">
+            <h1>Colab T4 Studio</h1>
+            <p>Choose an account, load a model onto your T4 GPU, and run code, chat, image, audio, or video jobs with persistent storage.</p>
           </div>
-          <div id="workerList" style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);">No workers polling yet.</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">
-            Run on any friend's Colab or terminal to join:
-            <pre style="margin:6px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;overflow-x:auto;"><code id="joinCmd">curl -sSL http://localhost:8765/worker.py | python3 - --hub http://localhost:8765</code></pre>
+          <div class="starter-grid">
+            <button class="starter" onclick="usePrompt('Write a clean Python FastAPI starter with healthcheck and tests.')">
+              <strong><span class="starter-dot" style="background:var(--cyan);"></span>Write code</strong>
+              <span>Build a Python FastAPI starter with tests</span>
+            </button>
+            <button class="starter" onclick="usePrompt('Explain how to optimize a 14B model on a 16GB T4 GPU.')">
+              <strong><span class="starter-dot" style="background:var(--mint);"></span>T4 tuning</strong>
+              <span>Fit 14B weights smoothly into 16GB VRAM</span>
+            </button>
+            <button class="starter" onclick="setCategory('image'); usePrompt('A bold architectural poster of a Tokyo alley at dusk, high contrast')">
+              <strong><span class="starter-dot" style="background:var(--pink);"></span>Generate image</strong>
+              <span>Render SDXL or FLUX on Colab T4</span>
+            </button>
           </div>
         </div>
-        <div id="swarmTasks" style="display:flex;flex-direction:column;gap:10px;"></div>
       </div>
-      <div id="thread" class="container">
-        <div id="hero" class="hero">
-          <h1 id="heroTitle">Ask or code with your Colab T4</h1>
-          <p id="heroSub">Switch Google accounts in the sidebar, pick a category above, or upload a file to get started.</p>
-          <div id="heroChips" class="chips"></div>
+
+      <div id="swarmView" class="swarm-panel">
+        <div class="card">
+          <div class="card-head">
+            <span>Swarm hub workers</span>
+            <button class="btn btn-sm" onclick="refreshSwarm(true)">Refresh</button>
+          </div>
+          <div id="workerList" style="font-size:13px;">Loading workers...</div>
+          <div style="font-size:12px;color:var(--muted);">Worker command: <code>python3 worker.py --hub http://HUB:8765 --token YOUR_SWARM_TOKEN</code></div>
+        </div>
+        <div id="swarmTasks" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="loadMoreSwarmBtn" class="btn btn-sm" style="display:none;" onclick="refreshSwarm(false)">Load more</button>
+          <button class="btn btn-pink btn-sm admin-only" onclick="clearSwarm()">Clear tasks</button>
         </div>
       </div>
     </div>
 
     <div class="composer-wrap">
-      <div class="composer-box">
-        <div id="attachedBar" class="attached-bar" style="display:none;"></div>
-        <textarea id="prompt" rows="2" placeholder="Ask a question or paste code..."></textarea>
-        <div class="composer-actions">
-          <div class="left-tools">
-            <input id="fileInput" type="file" style="display:none;" onchange="handleFileSelect(event)" />
-            <button class="icon-btn" onclick="document.getElementById('fileInput').click()">+ Upload File</button>
-            <span id="activeCatLabel" style="font-size:12px;color:var(--muted);">Category: Ask &amp; Coding</span>
+      <div class="composer">
+        <div id="attachedBar" style="display:none;gap:6px;flex-wrap:wrap;"></div>
+        <textarea id="prompt" rows="2" placeholder="Ask a question or describe what to build" aria-label="Prompt input"></textarea>
+        <div class="comp-bar">
+          <div class="comp-left">
+            <input type="file" id="fileInput" style="display:none;" onchange="handleFileSelect(event)" />
+            <button class="btn btn-sm editor-only" onclick="document.getElementById('fileInput').click()">Attach file</button>
+            <button id="webBtn" class="btn btn-sm" onclick="toggleWebSearch()">Web: off</button>
+            <select id="imgModelSelect" style="display:none;width:auto;padding:5px 8px;font-size:12px;" aria-label="Image model">
+              <option value="sdxl-lightning">SDXL-Lightning (4-step)</option>
+              <option value="realvis-xl">RealVisXL V4.0</option>
+              <option value="pony-v6-xl">Pony Diffusion V6 XL</option>
+              <option value="animagine-xl">Animagine XL 3.1</option>
+              <option value="juggernaut-xl">Juggernaut XL v9</option>
+              <option value="flux-schnell">FLUX.1-schnell (12B)</option>
+            </select>
+            <select id="imgAspectSelect" style="display:none;width:auto;padding:5px 8px;font-size:12px;" aria-label="Aspect ratio">
+              <option value="1:1">1:1 (1024×1024)</option>
+              <option value="16:9">16:9 (1344×768)</option>
+              <option value="9:16">9:16 (768×1344)</option>
+            </select>
+            <select id="audioModelSelect" style="display:none;width:auto;padding:5px 8px;font-size:12px;" aria-label="Audio model">
+              <option value="kokoro-82m">Kokoro-82M (Speech)</option>
+              <option value="musicgen-small">MusicGen Small</option>
+              <option value="stable-audio-open">Stable Audio Open</option>
+            </select>
+            <select id="videoModelSelect" style="display:none;width:auto;padding:5px 8px;font-size:12px;" aria-label="Video model">
+              <option value="cogvideox-2b">CogVideoX-2B</option>
+              <option value="text-to-video-1.7b">Text-to-Video 1.7B</option>
+            </select>
+            <span id="modeBadge" class="tag yellow">Chat and code</span>
           </div>
-          <button id="sendBtn" class="send-btn" onclick="sendPrompt()">Run →</button>
+          <button id="sendBtn" class="btn btn-yellow editor-only" onclick="sendPrompt()">Run</button>
         </div>
       </div>
     </div>
   </main>
 
-  <script>
-    let category = "ask";
-    let chatHistory = [];
-    let attachedFile = null;
+  <aside id="previewPane" class="preview-pane" aria-label="Live artifact preview">
+    <div class="preview-head">
+      <span>Live artifact preview</span>
+      <button class="btn btn-sm" onclick="closePreview()">Close</button>
+    </div>
+    <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts" title="Artifact preview sandbox"></iframe>
+  </aside>
 
-    const HERO_CONFIG = {
-      ask: {
-        title: "Ask or code with your Colab T4",
-        sub: "Powered by Qwen 2.5 Coder & DeepSeek-R1 on your active Google account.",
-        placeholder: "Ask anything or describe the code you want to write...",
-        label: "Ask & Coding",
-        chips: [
-          "Write a Python Playwright script to scrape titles from a page",
-          "Build a fast FastAPI REST endpoint with validation",
-          "Explain how this uploaded file works",
-          "Optimize a slow SQL query with indexes"
-        ]
-      },
-      image: {
-        title: "Generate Images on Colab T4",
-        sub: "Runs SDXL-Lightning (4 steps, ~3–5 sec per 1024×1024 image after initial load).",
-        placeholder: "Describe the image you want to generate (e.g. cinematic cyberpunk street in rain, 8k)...",
-        label: "Generate Image",
-        chips: [
-          "Minimalist architectural concrete house in pine forest, morning mist",
-          "Studio product photo of matte black headphones on warm wood",
-          "Isometric 3D illustration of a cozy developer desk at night"
-        ]
-      },
-      audio: {
-        title: "Generate Audio & Music on T4",
-        sub: "Runs MusicGen-Small on your Colab T4 GPU and plays the WAV output inline.",
-        placeholder: "Describe the music or soundscape (e.g. lo-fi chill beats with warm Rhodes piano)...",
-        label: "Generate Audio",
-        chips: [
-          "Lo-fi chillhop beat with soft rain and warm electric piano",
-          "Epic orchestral cinematic trailer drums and brass",
-          "Upbeat synthwave retro 80s electronic track"
-        ]
-      },
-      video: {
-        title: "Generate Short Video on T4",
-        sub: "Runs Text-to-Video 1.7B on Colab T4 (~1–2 min per clip after model download).",
-        placeholder: "Describe the video scene (e.g. ocean waves crashing on rocks at sunset, drone shot)...",
-        label: "Generate Video",
-        chips: [
-          "Astronaut walking on Mars surface with red dust blowing",
-          "Ocean waves crashing on dark volcanic rocks at sunset",
-          "Steam rising from a hot coffee cup in a sunlit cafe"
-        ]
-      },
-      swarm: {
-        title: "Swarm Coordinator Hub",
-        sub: "Dispatch tasks (one per line) to connected Colab workers.",
-        placeholder: "Enter tasks (one per line) to dispatch across connected workers...",
-        label: "Swarm Hub",
-        chips: ["Write a Python healthcheck script\nWrite a unit test for it"]
-      },
-      python: {
-        title: "Run Python on Colab",
-        sub: "Executes Python directly in your active Colab session.",
-        placeholder: "Enter Python code...",
-        label: "Python",
-        chips: ["import torch; print(torch.cuda.get_device_name(0))"]
-      },
-      shell: {
-        title: "Run Shell Commands on Colab",
-        sub: "Executes bash commands on your Colab VM.",
-        placeholder: "Enter shell command (e.g. nvidia-smi)...",
-        label: "Shell (!)",
-        chips: ["nvidia-smi", "df -h"]
-      },
-      cli: {
-        title: "Run Colab CLI Commands",
-        sub: "Runs google-colab-cli directly for the selected account.",
-        placeholder: "Enter colab command (e.g. sessions, usage)...",
-        label: "Colab CLI",
-        chips: ["sessions", "usage"]
+  <!-- App Auth Modal (Login / Bootstrap Admin / Register) -->
+  <div id="authModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="card-head">
+        <span id="authModalTitle">Sign in to gpuuu</span>
+        <span class="tag yellow" id="authModeTag">Required</span>
+      </div>
+      <div id="authHelpText" style="font-size:12.5px;color:var(--muted);line-height:1.45;">
+        Enter your credentials to access your studio workspace.
+      </div>
+      <div id="authErr" class="err-box" role="alert"></div>
+      <input id="authUser" class="in" placeholder="Username (3–32 chars)" autocomplete="username" />
+      <input id="authPass" class="in" type="password" placeholder="Password (min 8 chars)" autocomplete="current-password" />
+      <button id="authSubmitBtn" class="btn btn-yellow" onclick="submitAuth()">Sign in</button>
+      <button id="authSwitchBtn" class="btn btn-sm" onclick="toggleAuthMode()">Create account</button>
+    </div>
+  </div>
+
+  <!-- Google Colab OAuth Modal (Admin only) -->
+  <div id="loginModal" class="modal-bg" role="dialog" aria-modal="true" onclick="if(event.target===this)closeLoginModal()">
+    <div class="modal-card">
+      <div class="card-head">
+        <span>Sign in with Google</span>
+        <button class="btn btn-sm" onclick="closeLoginModal()">Close</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;">
+        Credentials are encrypted on the server so this Colab account stays connected across restarts.
+      </div>
+      <input id="modalAccName" class="in" placeholder="Account label (e.g. account2)" />
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;cursor:pointer;">
+        <input id="modalSharedPool" type="checkbox" style="margin-top:2px;" />
+        <span>Allow admin to route idle compute jobs to this account (your OAuth token stays encrypted and hidden)</span>
+      </label>
+      <button id="modalGetLinkBtn" class="btn btn-yellow" onclick="startDirectGoogleLogin()">Get Google sign-in link</button>
+      <div id="oauthLinkArea" style="display:none;flex-direction:column;gap:8px;border-top:2px dashed var(--ink);padding-top:10px;">
+        <a id="oauthLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-cyan">Open Google sign-in page</a>
+        <input id="oauthCode" class="in" placeholder="Paste Google authorization code" />
+        <button class="btn btn-mint" onclick="submitAccountCode()">Connect and save account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Users Manager Modal -->
+  <div id="usersModal" class="modal-bg" role="dialog" aria-modal="true" onclick="if(event.target===this)closeUsersModal()">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="card-head">
+        <span>Manage users</span>
+        <button class="btn btn-sm" onclick="closeUsersModal()">Close</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">Create friend accounts (editors can connect their own Colab account; passwords stay hashed and hidden).</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;">
+        <input id="newUserName" class="in" placeholder="Username" style="padding:6px 8px;font-size:12px;" />
+        <input id="newUserPass" class="in" type="password" placeholder="Password (8+)" style="padding:6px 8px;font-size:12px;" />
+        <select id="newUserRole" style="width:auto;padding:6px 8px;font-size:12px;">
+          <option value="editor">editor</option>
+          <option value="viewer">viewer</option>
+          <option value="admin">admin</option>
+        </select>
+        <button class="btn btn-yellow btn-sm" onclick="createManagedUser()">Add</button>
+      </div>
+      <div id="usersErr" class="err-box" role="alert"></div>
+      <div id="usersList" class="thread-list" style="max-height:220px;"></div>
+    </div>
+  </div>
+
+  <script>
+    // CSRF token kept strictly in JS memory (never localStorage)
+    let CSRF_TOKEN = "";
+    let CURRENT_USER = null;
+    let AUTH_MODE = "login"; // "login" | "register"
+    let BOOTSTRAP_NEEDED = false;
+    let REGISTER_ENABLED = true;
+
+    const _origFetch = window.fetch.bind(window);
+    window.fetch = async (url, opts = {}) => {
+      opts.credentials = "same-origin";
+      const method = (opts.method || "GET").toUpperCase();
+      if (typeof url === "string" && url.startsWith("/api/") && !["GET", "HEAD"].includes(method) && CSRF_TOKEN) {
+        opts.headers = Object.assign({ "X-CSRF-Token": CSRF_TOKEN }, opts.headers || {});
       }
+      const res = await _origFetch(url, opts);
+      if (res.status === 401 && typeof url === "string" && url.startsWith("/api/") && !url.startsWith("/api/auth/")) {
+        CURRENT_USER = null;
+        CSRF_TOKEN = "";
+        applyRoleVisibility();
+        showAuthModal("login");
+      }
+      return res;
     };
 
     const threadEl = document.getElementById("thread");
     const heroEl = document.getElementById("hero");
-    const swarmBoard = document.getElementById("swarmBoard");
-    const scrollArea = document.getElementById("scrollArea");
     const promptEl = document.getElementById("prompt");
+    const scrollArea = document.getElementById("scrollArea");
     const sendBtn = document.getElementById("sendBtn");
     const setupBtn = document.getElementById("setupBtn");
     const statusText = document.getElementById("statusText");
     const readyDot = document.getElementById("readyDot");
     const attachedBar = document.getElementById("attachedBar");
-    let swarmTimer = null;
 
-    function getProfile() {
-      return document.getElementById("profileSelect").value || "default";
+    let category = "ask";
+    let webSearchEnabled = false;
+    let attachedFile = null;
+    let chatHistory = [];
+    let currentConvId = null;
+    let THREADS_CACHE = [];
+    let THREADS_OFFSET = 0;
+    let ACCOUNTS_CACHE = [];
+    let FILES_CACHE = [];
+    let FILES_OFFSET = 0;
+    let SWARM_TASKS_CACHE = [];
+    let SWARM_OFFSET = 0;
+    let pendingLoginName = "";
+    let searchTimer = null;
+    let activePollers = [];
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
-
+    function safeUrl(u) {
+      if (!u || typeof u !== "string") return "";
+      const s = u.trim();
+      if (s.startsWith("/outputs/")) return s;
+      try {
+        const p = new URL(s);
+        return (p.protocol === "https:" || p.protocol === "http:") ? p.href : "";
+      } catch (e) {
+        return "";
+      }
+    }
+    function getProfile() { return document.getElementById("profileSelect").value || "default"; }
     function toggleSidebar() {
       const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("backdrop");
-      if (window.innerWidth <= 780) {
-        const opening = !sb.classList.contains("open");
-        sb.classList.toggle("open", opening);
-        bd.classList.toggle("show", opening);
+      if (window.innerWidth <= 820) {
+        sb.classList.toggle("open");
+        document.getElementById("backdrop").classList.toggle("show", sb.classList.contains("open"));
       } else {
         sb.classList.toggle("collapsed");
       }
     }
-
     function closeSidebar() {
       document.getElementById("sidebar").classList.remove("open");
       document.getElementById("backdrop").classList.remove("show");
     }
-
-    function showSkeleton(question) {
-      if (heroEl.parentNode) heroEl.style.display = "none";
-      const el = document.createElement("div");
-      el.id = "activeSkeleton";
-      el.className = "turn";
-      el.innerHTML = `
-        <div class="turn-q">${escapeHtml(question)}</div>
-        <div class="turn-meta"><span class="tag teal">working...</span></div>
-        <div style="display:flex;flex-direction:column;gap:8px;max-width:520px;">
-          <div class="skeleton-line" style="width:92%;"></div>
-          <div class="skeleton-line" style="width:76%;"></div>
-          <div class="skeleton-line" style="width:58%;"></div>
-        </div>
-      `;
-      threadEl.appendChild(el);
-      scrollArea.scrollTop = scrollArea.scrollHeight;
-    }
-
-    function removeSkeleton() {
-      const el = document.getElementById("activeSkeleton");
-      if (el) el.remove();
-    }
-
-    function toggleAddAccount() {
-      const box = document.getElementById("oauthBox");
-      box.style.display = box.style.display === "flex" ? "none" : "flex";
-    }
-
-    function setCategory(cat) {
-      category = cat;
-      closeSidebar();
-      document.querySelectorAll(".cat-tab").forEach(t => {
-        t.classList.toggle("active", t.dataset.cat === cat);
-      });
-      const isSwarm = cat === "swarm";
-      swarmBoard.style.display = isSwarm ? "block" : "none";
-      threadEl.style.display = isSwarm ? "none" : "block";
-      if (swarmTimer) { clearInterval(swarmTimer); swarmTimer = null; }
-      if (isSwarm) {
-        document.getElementById("joinCmd").textContent = `curl -sSL ${location.origin}/worker.py | python3 - --hub ${location.origin}`;
-        refreshSwarm();
-        swarmTimer = setInterval(refreshSwarm, 4000);
-      }
-      const cfg = HERO_CONFIG[cat] || HERO_CONFIG.ask;
-      document.getElementById("heroTitle").textContent = cfg.title;
-      document.getElementById("heroSub").textContent = cfg.sub;
-      document.getElementById("activeCatLabel").textContent = `Category: ${cfg.label}`;
-      promptEl.placeholder = cfg.placeholder;
-
-      const chipsEl = document.getElementById("heroChips");
-      chipsEl.innerHTML = "";
-      cfg.chips.forEach(c => {
-        const b = document.createElement("button");
-        b.className = "chip";
-        b.textContent = c;
-        b.onclick = () => { promptEl.value = c; promptEl.focus(); };
-        chipsEl.appendChild(b);
-      });
-    }
-
     function setBusy(busy, label, dotState = "") {
-      sendBtn.disabled = busy;
-      setupBtn.disabled = busy;
+      const canEdit = CURRENT_USER && (CURRENT_USER.role === "admin" || CURRENT_USER.role === "editor");
+      sendBtn.disabled = busy || !canEdit;
+      setupBtn.disabled = busy || !canEdit;
       statusText.textContent = label;
       readyDot.className = "dot" + (dotState ? " " + dotState : "");
     }
 
+    function applyRoleVisibility() {
+      const role = CURRENT_USER ? CURRENT_USER.role : "";
+      const isAdmin = role === "admin";
+      const canEdit = isAdmin || role === "editor";
+      document.getElementById("signedInName").textContent = CURRENT_USER ? CURRENT_USER.username : "Signed out";
+      document.getElementById("signedInRole").textContent = role || "—";
+      document.getElementById("signOutBtn").style.display = CURRENT_USER ? "inline-flex" : "none";
+      document.querySelectorAll(".admin-only").forEach(el => { el.style.display = isAdmin ? "" : "none"; });
+      document.querySelectorAll(".editor-only").forEach(el => { el.disabled = !canEdit; });
+    }
+
+    function showAuthModal(mode) {
+      AUTH_MODE = mode || (BOOTSTRAP_NEEDED ? "register" : "login");
+      const title = document.getElementById("authModalTitle");
+      const tag = document.getElementById("authModeTag");
+      const help = document.getElementById("authHelpText");
+      const submit = document.getElementById("authSubmitBtn");
+      const sw = document.getElementById("authSwitchBtn");
+      document.getElementById("authErr").style.display = "none";
+      if (BOOTSTRAP_NEEDED) {
+        AUTH_MODE = "register";
+        title.textContent = "Create admin account";
+        tag.textContent = "First run";
+        help.textContent = "No users exist yet. Create the local administrator account to protect gpuuu.";
+        submit.textContent = "Create admin";
+        sw.style.display = "none";
+      } else if (AUTH_MODE === "register") {
+        title.textContent = "Create viewer account";
+        tag.textContent = "Register";
+        help.textContent = "New accounts receive viewer access. An admin can grant editor controls.";
+        submit.textContent = "Create account";
+        sw.textContent = "Back to sign in";
+        sw.style.display = "inline-flex";
+      } else {
+        title.textContent = "Sign in to gpuuu";
+        tag.textContent = "Required";
+        help.textContent = "Enter your username and password to access your workspace.";
+        submit.textContent = "Sign in";
+        sw.textContent = "Create account";
+        sw.style.display = REGISTER_ENABLED ? "inline-flex" : "none";
+      }
+      document.getElementById("authModal").classList.add("open");
+      setTimeout(() => document.getElementById("authUser").focus(), 40);
+    }
+    function toggleAuthMode() { showAuthModal(AUTH_MODE === "login" ? "register" : "login"); }
+    function closeAuthModal() { document.getElementById("authModal").classList.remove("open"); }
+
+    async function checkAuthAndBoot() {
+      try {
+        const res = await fetch("/api/auth/me");
+        const d = await res.json();
+        BOOTSTRAP_NEEDED = !!d.bootstrap_needed;
+        REGISTER_ENABLED = !!d.register_enabled;
+        if (d.authenticated && d.user) {
+          CURRENT_USER = d.user;
+          CSRF_TOKEN = d.csrf_token || "";
+          closeAuthModal();
+          applyRoleVisibility();
+          setBusy(false, `${d.user.username} · Ready`, "ready");
+          loadProfiles();
+          loadSavedFiles(true);
+          loadDriveConfig();
+          loadThreads(true);
+        } else {
+          CURRENT_USER = null;
+          CSRF_TOKEN = "";
+          applyRoleVisibility();
+          showAuthModal(BOOTSTRAP_NEEDED ? "register" : "login");
+        }
+      } catch (e) {
+        statusText.textContent = "Server offline";
+      }
+    }
+
+    async function submitAuth() {
+      const username = document.getElementById("authUser").value.trim();
+      const password = document.getElementById("authPass").value;
+      const errBox = document.getElementById("authErr");
+      errBox.style.display = "none";
+      const btn = document.getElementById("authSubmitBtn");
+      btn.disabled = true;
+      try {
+        const endpoint = AUTH_MODE === "register" ? "/api/auth/register" : "/api/auth/login";
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          errBox.textContent = d.output || d.error || "Authentication failed";
+          errBox.style.display = "block";
+          return;
+        }
+        document.getElementById("authPass").value = "";
+        CSRF_TOKEN = d.csrf_token || "";
+        CURRENT_USER = d.user;
+        BOOTSTRAP_NEEDED = false;
+        closeAuthModal();
+        applyRoleVisibility();
+        setBusy(false, `${d.user.username} · Ready`, "ready");
+        loadProfiles();
+        loadSavedFiles(true);
+        loadDriveConfig();
+        loadThreads(true);
+      } catch (e) {
+        errBox.textContent = "Network error while signing in";
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function logoutAuth() {
+      activePollers.forEach(clearInterval);
+      activePollers = [];
+      await fetch("/api/auth/logout", { method: "POST" });
+      CURRENT_USER = null;
+      CSRF_TOKEN = "";
+      applyRoleVisibility();
+      newThread();
+      showAuthModal("login");
+    }
+
+    document.getElementById("authPass").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitAuth(); }
+    });
+
+    function setCategory(cat) {
+      category = cat;
+      closeSidebar();
+      document.querySelectorAll(".tab").forEach(t => {
+        const active = t.dataset.cat === cat;
+        t.classList.toggle("active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      document.getElementById("swarmView").style.display = cat === "swarm" ? "flex" : "none";
+      threadEl.style.display = cat === "swarm" ? "none" : "flex";
+      const labels = { ask: "Chat and code", image: "Image", audio: "Audio", video: "Video", swarm: "Swarm", python: "Python", shell: "Shell", cli: "Colab CLI" };
+      document.getElementById("modeBadge").textContent = labels[cat] || cat;
+      document.getElementById("imgModelSelect").style.display = cat === "image" ? "inline-block" : "none";
+      document.getElementById("imgAspectSelect").style.display = cat === "image" ? "inline-block" : "none";
+      document.getElementById("audioModelSelect").style.display = cat === "audio" ? "inline-block" : "none";
+      document.getElementById("videoModelSelect").style.display = cat === "video" ? "inline-block" : "none";
+      if (cat === "swarm" && CURRENT_USER) refreshSwarm(true);
+    }
+
+    function toggleWebSearch() {
+      webSearchEnabled = !webSearchEnabled;
+      const b = document.getElementById("webBtn");
+      b.textContent = webSearchEnabled ? "Web: on" : "Web: off";
+      b.className = "btn btn-sm" + (webSearchEnabled ? " btn-mint" : "");
+    }
     function newThread() {
       chatHistory = [];
+      currentConvId = null;
       threadEl.innerHTML = "";
       threadEl.appendChild(heroEl);
       heroEl.style.display = "flex";
+      renderThreadList();
     }
 
-    function escapeHtml(str) {
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    function openPreview(rawContent) {
+      const m = rawContent.match(/```(?:html|htm)?\n([\s\S]*?)```/i);
+      const html = m ? m[1] : rawContent;
+      document.getElementById("previewFrame").srcdoc = html;
+      document.getElementById("previewPane").classList.add("open");
     }
+    function closePreview() { document.getElementById("previewPane").classList.remove("open"); }
 
     function renderMarkdown(md) {
       const codeBlocks = [];
-      let text = md.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const nonce = Math.random().toString(36).slice(2, 10);
+      let text = String(md || "").replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
         codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
-        return `@@CODE_${idx}@@`;
+        return `@@CODE_${nonce}_${idx}@@`;
       });
       text = escapeHtml(text);
-      text = text.replace(/^### (.+)$/gm, "<h3>$1</h3>");
-      text = text.replace(/^## (.+)$/gm, "<h2>$1</h2>");
-      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
-      text = text.replace(/^\s*[-*] (.+)$/gm, "<li>$1</li>");
-      text = text.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+      text = text.replace(/^### (.+)$/gm, "<h3>$1</h3>").replace(/^## (.+)$/gm, "<h2>$1</h2>");
+      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+      text = text.replace(/^\s*[-*] (.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
       text = text.replace(/\n{2,}/g, "</p><p>");
       text = `<p>${text}</p>`.replace(/<p><(h2|h3|ul|pre)/g, "<$1").replace(/<\/(h2|h3|ul|pre)><\/p>/g, "</$1>");
-      codeBlocks.forEach((html, i) => { text = text.replace(`@@CODE_${i}@@`, html); });
+      codeBlocks.forEach((h, i) => { text = text.replace(`@@CODE_${nonce}_${i}@@`, h); });
       return text;
     }
 
-    function addTurn(question, badge, answerText, isErr = false, isRich = true, media = null) {
+    function usePrompt(txt) { promptEl.value = txt; promptEl.focus(); }
+
+    function createPendingTurn(question, statusLabel) {
       if (heroEl.parentNode) heroEl.style.display = "none";
       const turn = document.createElement("div");
       turn.className = "turn";
-
       const qDiv = document.createElement("div");
       qDiv.className = "turn-q";
       qDiv.textContent = question;
       turn.appendChild(qDiv);
-
       const meta = document.createElement("div");
       meta.className = "turn-meta";
-      meta.innerHTML = `<span class="tag ${isErr ? "err" : "teal"}">${escapeHtml(badge)}</span>`;
+      const t0 = Date.now();
+      meta.innerHTML = `<span class="tag yellow tabular">${escapeHtml(statusLabel)} · <span class="pend-sec">0</span>s</span>`;
+      turn.appendChild(meta);
+      const body = document.createElement("div");
+      body.className = "answer";
+      body.textContent = "Working...";
+      turn.appendChild(body);
+      threadEl.appendChild(turn);
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+      turn._timer = setInterval(() => {
+        const s = meta.querySelector(".pend-sec");
+        if (s) s.textContent = Math.floor((Date.now() - t0) / 1000);
+      }, 1000);
+      return turn;
+    }
+
+    function resolveTurn(turn, badge, answerText, isErr = false, isRich = true, media = null, sources = null) {
+      if (turn._timer) clearInterval(turn._timer);
+      const qText = turn.querySelector(".turn-q")?.textContent || "";
+      turn.innerHTML = "";
+      const qDiv = document.createElement("div");
+      qDiv.className = "turn-q";
+      qDiv.textContent = qText;
+      turn.appendChild(qDiv);
+      _fillTurnBody(turn, badge, answerText, isErr, isRich, media, sources);
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    function addTurn(question, badge, answerText, isErr = false, isRich = true, media = null, sources = null) {
+      if (heroEl.parentNode) heroEl.style.display = "none";
+      const turn = document.createElement("div");
+      turn.className = "turn";
+      const qDiv = document.createElement("div");
+      qDiv.className = "turn-q";
+      qDiv.textContent = question;
+      turn.appendChild(qDiv);
+      _fillTurnBody(turn, badge, answerText, isErr, isRich, media, sources);
+      threadEl.appendChild(turn);
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    function _fillTurnBody(turn, badge, answerText, isErr, isRich, media, sources) {
+      const meta = document.createElement("div");
+      meta.className = "turn-meta";
+      const badgeEl = document.createElement("span");
+      badgeEl.className = "tag " + (isErr ? "pink" : "cyan");
+      badgeEl.textContent = badge;
+      meta.appendChild(badgeEl);
+      if (answerText && !isErr) {
+        const acts = document.createElement("div");
+        acts.style.cssText = "display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;";
+        if (/<html|<!doctype|<div|<svg|<script/i.test(answerText)) {
+          const bp = document.createElement("button");
+          bp.className = "btn btn-sm btn-yellow";
+          bp.textContent = "Preview";
+          bp.onclick = () => openPreview(answerText);
+          acts.appendChild(bp);
+        }
+        const b1 = document.createElement("button");
+        b1.className = "btn btn-sm";
+        b1.textContent = "Save local";
+        b1.onclick = () => saveAnswerToFile(answerText, b1, acts, false);
+        const b2 = document.createElement("button");
+        b2.className = "btn btn-sm btn-cyan";
+        b2.textContent = "Save to Drive";
+        b2.onclick = () => saveAnswerToFile(answerText, b2, acts, true);
+        acts.appendChild(b1);
+        acts.appendChild(b2);
+        meta.appendChild(acts);
+      }
       turn.appendChild(meta);
 
+      if (sources && sources.length) {
+        const sRow = document.createElement("div");
+        sRow.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
+        sources.forEach(s => {
+          const href = safeUrl(s.url);
+          if (!href) return;
+          const a = document.createElement("a");
+          a.href = href;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.className = "tag yellow";
+          a.textContent = (s.title || href).slice(0, 36);
+          sRow.appendChild(a);
+        });
+        if (sRow.childNodes.length) turn.appendChild(sRow);
+      }
+
       if (media && media.url) {
-        const card = document.createElement("div");
-        card.className = "media-card";
-        if (media.type === "image") {
-          card.innerHTML = `<img src="${media.url}" alt="Generated image" /><a class="dl-link" href="${media.url}" download>Download PNG</a>`;
-        } else if (media.type === "audio") {
-          card.innerHTML = `<audio controls src="${media.url}"></audio><a class="dl-link" href="${media.url}" download>Download WAV</a>`;
-        } else if (media.type === "video") {
-          card.innerHTML = `<video controls autoplay loop src="${media.url}"></video><a class="dl-link" href="${media.url}" download>Download MP4</a>`;
+        const mUrl = safeUrl(media.url);
+        if (mUrl) {
+          const card = document.createElement("div");
+          card.className = "media-card";
+          if (media.type === "image") {
+            const frame = document.createElement("div");
+            frame.className = "media-frame is-image";
+            const img = document.createElement("img");
+            img.src = mUrl; img.loading = "lazy"; img.alt = "Generated image";
+            frame.appendChild(img);
+            const dl = document.createElement("a");
+            dl.className = "btn btn-sm"; dl.href = mUrl; dl.download = ""; dl.textContent = "Download PNG";
+            dl.style.alignSelf = "flex-start";
+            card.appendChild(frame); card.appendChild(dl);
+          } else if (media.type === "audio") {
+            const audio = document.createElement("audio");
+            audio.controls = true; audio.src = mUrl;
+            const dl = document.createElement("a");
+            dl.className = "btn btn-sm"; dl.href = mUrl; dl.download = ""; dl.textContent = "Download WAV";
+            dl.style.alignSelf = "flex-start";
+            card.appendChild(audio); card.appendChild(dl);
+          } else if (media.type === "video") {
+            const frame = document.createElement("div");
+            frame.className = "media-frame is-video";
+            const vid = document.createElement("video");
+            vid.controls = true; vid.loop = true; vid.preload = "metadata"; vid.src = mUrl;
+            frame.appendChild(vid);
+            const dl = document.createElement("a");
+            dl.className = "btn btn-sm"; dl.href = mUrl; dl.download = ""; dl.textContent = "Download MP4";
+            dl.style.alignSelf = "flex-start";
+            card.appendChild(frame); card.appendChild(dl);
+          }
+          turn.appendChild(card);
         }
-        turn.appendChild(card);
       }
 
       if (answerText) {
-        let bodyText = answerText;
+        let bodyText = String(answerText);
         if (isRich) {
-          const thinkMatch = bodyText.match(/<think>([\s\S]*?)<\/think>/);
-          if (thinkMatch) {
-            const details = document.createElement("details");
-            details.className = "think";
-            details.innerHTML = `<summary>View reasoning</summary><pre>${escapeHtml(thinkMatch[1].trim())}</pre>`;
-            turn.appendChild(details);
+          const tm = bodyText.match(/<think>([\s\S]*?)<\/think>/);
+          if (tm) {
+            const det = document.createElement("details");
+            det.className = "think";
+            det.innerHTML = `<summary>Thinking</summary><pre>${escapeHtml(tm[1].trim())}</pre>`;
+            turn.appendChild(det);
             bodyText = bodyText.replace(/<think>[\s\S]*?<\/think>/, "").trim();
           }
           const ans = document.createElement("div");
@@ -829,323 +1397,817 @@
           turn.appendChild(ans);
         }
       }
+    }
 
-      threadEl.appendChild(turn);
-      scrollArea.scrollTop = scrollArea.scrollHeight;
+    function toggleAccMenu() {
+      const m = document.getElementById("accMenu");
+      const open = m.classList.toggle("open");
+      document.getElementById("accTriggerBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    function renderAccountSpecs(profile, specs, lock) {
+      const s = specs || {}, lk = lock || {};
+      const myId = CURRENT_USER ? CURRENT_USER.id : "";
+      document.getElementById("accCurrentName").textContent = profile;
+      document.getElementById("accAvatar").textContent = (profile[0] || "G").toUpperCase();
+      document.getElementById("accCurrentSub").textContent = `${s.tier || "Free"} · ${s.balance || "0.00 CU"}`;
+      document.getElementById("specBalance").textContent = s.balance || "—";
+      document.getElementById("specRuntime").textContent = s.active_sessions > 0 ? `${s.gpu || "Active"} (${s.active_sessions})` : "None";
+      document.getElementById("specKey").textContent = s.tier || "Free";
+      const lockEl = document.getElementById("specLock");
+      const relBtn = document.getElementById("releaseLockBtn");
+      if (lk.locked) {
+        const mine = myId && lk.owner === myId;
+        const canForce = CURRENT_USER && CURRENT_USER.role === "admin";
+        lockEl.textContent = mine ? (lk.busy ? "Running (yours)" : "Locked (yours)") : "In use";
+        relBtn.style.display = (mine && !lk.busy) || canForce ? "inline-flex" : "none";
+      } else {
+        lockEl.textContent = "Available";
+        relBtn.style.display = "none";
+      }
+    }
+
+    function renderAccountList() {
+      const cur = getProfile();
+      const myId = CURRENT_USER ? CURRENT_USER.id : "";
+      const isAdmin = CURRENT_USER && CURRENT_USER.role === "admin";
+      const listEl = document.getElementById("accountList");
+      listEl.innerHTML = "";
+      if (isAdmin && ACCOUNTS_CACHE.length > 1) {
+        const autoItem = document.createElement("div");
+        autoItem.className = "acc-item" + (cur === "auto" ? " active" : "");
+        autoItem.onclick = () => { document.getElementById("accMenu").classList.remove("open"); document.getElementById("profileSelect").value = "auto"; renderAccountList(); renderAccountSpecs("auto", { tier: "Pool", balance: "Auto-route" }, {}); };
+        autoItem.innerHTML = `<div><div>Auto (shared pool)</div><div style="font-size:11px;color:var(--muted);">Route to idle opted-in account</div></div>`;
+        listEl.appendChild(autoItem);
+      }
+      if (!ACCOUNTS_CACHE.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "padding:8px;font-size:12px;color:var(--muted);";
+        empty.textContent = "No Colab accounts linked yet.";
+        listEl.appendChild(empty);
+        renderAccountSpecs("none", { tier: "Unlinked", balance: "—" }, {});
+        return;
+      }
+      ACCOUNTS_CACHE.forEach(acc => {
+        const s = acc.specs || {}, lk = acc.lock || {};
+        const item = document.createElement("div");
+        item.className = "acc-item" + (acc.name === cur ? " active" : "");
+        const usable = !acc.private_to_owner;
+        if (usable) item.onclick = () => { document.getElementById("accMenu").classList.remove("open"); switchProfile(acc.name); };
+        const lockTxt = lk.locked ? (lk.owner === myId ? " · yours" : " · locked") : "";
+        const ownerTxt = acc.owner_name ? ` · ${acc.owner_name}` : "";
+        const poolTxt = acc.private_to_owner ? " · private" : (acc.shared_pool ? " · shared" : " · personal");
+        const left = document.createElement("div");
+        left.innerHTML = `<div>${escapeHtml(acc.name)}</div><div class="tabular" style="font-size:11px;color:var(--muted);">${escapeHtml((s.balance || "Free") + ownerTxt + poolTxt + lockTxt)}</div>`;
+        item.appendChild(left);
+        const btns = document.createElement("div");
+        btns.style.cssText = "display:flex;gap:4px;flex-shrink:0;";
+        if (acc.is_owner) {
+          const shareBtn = document.createElement("button");
+          shareBtn.className = "btn btn-sm " + (acc.shared_pool ? "btn-mint" : "");
+          shareBtn.style.cssText = "padding:2px 6px;font-size:10.5px;";
+          shareBtn.textContent = acc.shared_pool ? "Shared" : "Private";
+          shareBtn.onclick = (e) => { e.stopPropagation(); toggleProfileShare(acc.name, !acc.shared_pool); };
+          btns.appendChild(shareBtn);
+        }
+        if ((acc.is_owner || isAdmin) && acc.name !== "default") {
+          const del = document.createElement("button");
+          del.className = "btn btn-sm";
+          del.style.cssText = "padding:2px 6px;font-size:10.5px;";
+          del.textContent = "Remove";
+          del.onclick = (e) => { e.stopPropagation(); deleteProfile(acc.name); };
+          btns.appendChild(del);
+        }
+        if (btns.childNodes.length) item.appendChild(btns);
+        listEl.appendChild(item);
+        if (acc.name === cur) renderAccountSpecs(acc.name, s, lk);
+      });
+    }
+
+    async function toggleProfileShare(name, shared) {
+      try {
+        const res = await fetch("/api/profiles/share", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: name, shared_pool: shared }),
+        });
+        if (res.ok) await loadProfiles();
+      } catch (e) {}
     }
 
     async function loadProfiles() {
       try {
         const res = await fetch("/api/profiles");
+        if (!res.ok) return;
         const data = await res.json();
         const sel = document.getElementById("profileSelect");
-        const cur = sel.value;
+        const cur = sel.value || "";
         sel.innerHTML = "";
-        (data.profiles || ["default"]).forEach(p => {
-          const opt = document.createElement("option");
-          opt.value = p;
-          opt.textContent = p;
-          sel.appendChild(opt);
-        });
+        ACCOUNTS_CACHE = data.accounts || [];
+        const usable = ACCOUNTS_CACHE.filter(a => !a.private_to_owner);
+        if (CURRENT_USER && CURRENT_USER.role === "admin" && ACCOUNTS_CACHE.length > 1) {
+          const ao = document.createElement("option"); ao.value = "auto"; ao.textContent = "auto"; sel.appendChild(ao);
+        }
+        usable.forEach(a => { const o = document.createElement("option"); o.value = a.name; o.textContent = a.name; sel.appendChild(o); });
         if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+        else if (sel.options.length) sel.value = usable[0]?.name || sel.options[0].value;
+        renderAccountList();
       } catch (e) {}
     }
 
-    async function startAccountLogin() {
-      const name = document.getElementById("newProfileName").value.trim() || "account2";
-      setBusy(true, `Generating login link for ${name}...`, "busy");
+    function openUsersModal() {
+      document.getElementById("usersErr").style.display = "none";
+      document.getElementById("usersModal").classList.add("open");
+      loadManagedUsers();
+    }
+    function closeUsersModal() { document.getElementById("usersModal").classList.remove("open"); }
+    async function loadManagedUsers() {
+      const el = document.getElementById("usersList");
+      el.innerHTML = `<div class="skel"></div>`;
+      const res = await fetch("/api/admin/users");
+      if (!res.ok) { el.textContent = "Could not load users."; return; }
+      const d = await res.json();
+      el.innerHTML = "";
+      (d.users || []).forEach(u => {
+        const row = document.createElement("div");
+        row.className = "thread-item";
+        row.style.cursor = "default";
+        const info = document.createElement("div");
+        info.innerHTML = `<strong>${escapeHtml(u.username)}</strong> <span class="tag">${escapeHtml(u.role)}</span> <span style="font-size:11px;color:var(--muted);">${u.active_sessions} sess</span>`;
+        const acts = document.createElement("div");
+        acts.style.cssText = "display:flex;gap:4px;";
+        if (u.id !== CURRENT_USER?.id) {
+          const roleSel = document.createElement("select");
+          roleSel.style.cssText = "width:auto;padding:2px 4px;font-size:11px;";
+          ["viewer", "editor", "admin"].forEach(r => {
+            const o = document.createElement("option"); o.value = r; o.textContent = r;
+            if (u.role === r) o.selected = true;
+            roleSel.appendChild(o);
+          });
+          roleSel.onchange = async () => {
+            await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set_role", user_id: u.id, role: roleSel.value }) });
+            loadManagedUsers();
+          };
+          const rev = document.createElement("button");
+          rev.className = "btn btn-sm btn-pink";
+          rev.style.cssText = "padding:2px 6px;font-size:11px;";
+          rev.textContent = "Revoke";
+          rev.onclick = async () => {
+            await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revoke", user_id: u.id }) });
+            loadManagedUsers();
+          };
+          acts.appendChild(roleSel);
+          acts.appendChild(rev);
+        }
+        row.appendChild(info); row.appendChild(acts);
+        el.appendChild(row);
+      });
+    }
+    async function createManagedUser() {
+      const err = document.getElementById("usersErr");
+      err.style.display = "none";
+      const username = document.getElementById("newUserName").value.trim();
+      const password = document.getElementById("newUserPass").value;
+      const role = document.getElementById("newUserRole").value;
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", username, password, role }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) { err.textContent = d.output || d.error || "Failed"; err.style.display = "block"; return; }
+      document.getElementById("newUserName").value = "";
+      document.getElementById("newUserPass").value = "";
+      loadManagedUsers();
+    }
+
+    async function switchProfile(name) {
+      document.getElementById("profileSelect").value = name;
+      renderAccountList();
+      await refreshStatus(true, false);
+    }
+
+    async function releaseSessionLock() {
       try {
-        const res = await fetch("/api/profiles/login", {
+        const sess = document.getElementById("sessionName")?.value.trim() || "";
+        const res = await fetch("/api/session/release", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profile: name })
+          body: JSON.stringify({ profile: getProfile(), session: sess }),
         });
-        const data = await res.json();
-        if (data.already_logged_in) {
-          await loadProfiles();
-          document.getElementById("profileSelect").value = name;
-          setBusy(false, `${name} already logged in`, "ready");
-          return;
-        }
-        if (data.url) {
-          document.getElementById("oauthLink").href = data.url;
-          document.getElementById("oauthLinkArea").style.display = "block";
-          setBusy(false, `Waiting for auth code (${name})`);
-        } else {
-          addTurn(`Login ${name}`, "Error", data.output || "Could not get OAuth URL", true, false);
-          setBusy(false, "Login failed");
-        }
-      } catch (e) {
-        setBusy(false, "Login error");
-      }
+        const d = await res.json();
+        await loadProfiles();
+        setBusy(false, d.output || "Unlocked");
+      } catch (e) {}
+    }
+
+    function openGoogleLoginModal() {
+      document.getElementById("accMenu").classList.remove("open");
+      document.getElementById("modalAccName").value = "account" + (ACCOUNTS_CACHE.length + 1);
+      document.getElementById("modalSharedPool").checked = false;
+      document.getElementById("oauthLinkArea").style.display = "none";
+      document.getElementById("loginModal").classList.add("open");
+    }
+    function closeLoginModal() { document.getElementById("loginModal").classList.remove("open"); }
+
+    async function startDirectGoogleLogin() {
+      const name = document.getElementById("modalAccName").value.trim() || ("account" + (ACCOUNTS_CACHE.length + 1));
+      const sharedPool = !!document.getElementById("modalSharedPool")?.checked;
+      pendingLoginName = name;
+      setBusy(true, "Opening Google sign-in", "busy");
+      try {
+        const res = await fetch("/api/profiles/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: name, shared_pool: sharedPool }) });
+        const d = await res.json();
+        if (d.already_logged_in) { closeLoginModal(); await loadProfiles(); document.getElementById("profileSelect").value = name; renderAccountList(); setBusy(false, `${name} ready`, "ready"); return; }
+        const href = safeUrl(d.url);
+        if (href) {
+          document.getElementById("oauthLink").href = href;
+          document.getElementById("oauthLinkArea").style.display = "flex";
+          window.open(href, "_blank", "noopener,noreferrer");
+          setBusy(false, `Paste Google code for ${name}`);
+        } else { addTurn("Google sign-in", "Error", d.output || d.error || "Failed", true, false); setBusy(false, "Login failed"); }
+      } catch (e) { setBusy(false, "Login error"); }
     }
 
     async function submitAccountCode() {
-      const name = document.getElementById("newProfileName").value.trim() || "account2";
+      const name = pendingLoginName || document.getElementById("modalAccName").value.trim() || ("account" + (ACCOUNTS_CACHE.length + 1));
       const code = document.getElementById("oauthCode").value.trim();
       if (!code) return;
-      setBusy(true, `Verifying ${name}...`, "busy");
+      setBusy(true, `Connecting ${name}`, "busy");
       try {
-        const res = await fetch("/api/profiles/code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profile: name, code })
-        });
-        const data = await res.json();
+        const res = await fetch("/api/profiles/code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: name, code }) });
+        const d = await res.json();
         await loadProfiles();
-        if (data.ok) {
+        if (d.ok) {
           document.getElementById("profileSelect").value = name;
-          document.getElementById("oauthLinkArea").style.display = "none";
-          document.getElementById("oauthBox").style.display = "none";
           document.getElementById("oauthCode").value = "";
-          addTurn(`Added Google account: ${name}`, "Account Ready", data.output, false, false);
-          setBusy(false, `Active: ${name}`, "ready");
-        } else {
-          addTurn(`Verify ${name}`, "Error", data.output, true, false);
-          setBusy(false, "Verification failed");
-        }
+          closeLoginModal();
+          renderAccountList();
+          refreshStatus(true, true);
+          setBusy(false, `Saved ${name}`, "ready");
+        } else { addTurn(`Verify ${name}`, "Error", d.output || d.error, true, false); setBusy(false, "Failed"); }
+      } catch (e) { setBusy(false, "Error"); }
+    }
+
+    async function deleteProfile(name) {
+      const prev = ACCOUNTS_CACHE.slice();
+      ACCOUNTS_CACHE = ACCOUNTS_CACHE.filter(a => a.name !== name);
+      renderAccountList();
+      try {
+        const res = await fetch("/api/profiles/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: name }) });
+        if (!res.ok) throw new Error("delete failed");
+        if (getProfile() === name) document.getElementById("profileSelect").value = "default";
+        loadProfiles();
       } catch (e) {
-        setBusy(false, "Verification error");
+        ACCOUNTS_CACHE = prev;
+        renderAccountList();
       }
     }
 
-    async function handleFileSelect(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const profile = getProfile();
-      const session = document.getElementById("sessionName").value.trim();
-      setBusy(true, `Uploading ${file.name}...`, "busy");
-
-      let textContent = null;
-      if (file.size < 120000 && /\.(txt|md|py|json|csv|js|ts|html|css|log|yaml|yml)$/i.test(file.name)) {
-        textContent = await file.text();
+    function updateModelBench() {
+      const sel = document.getElementById("modelSelect");
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById("modelBenchInfo").textContent = (opt && opt.dataset.bench) || "";
+      if (["sdxl-lightning", "realvis-xl", "pony-v6-xl", "animagine-xl", "juggernaut-xl", "flux-schnell"].includes(sel.value)) {
+        document.getElementById("imgModelSelect").value = sel.value;
+        setCategory("image");
       }
+    }
 
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const b64 = reader.result.split(",")[1] || "";
+    function filterModels(cat, btn) {
+      document.querySelectorAll(".mcat").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const sel = document.getElementById("modelSelect");
+      let first = null;
+      [...sel.options].forEach(opt => {
+        const show = cat === "all" || opt.dataset.cat === cat;
+        opt.hidden = !show; opt.disabled = !show;
+        if (show && !first) first = opt;
+      });
+      if (sel.options[sel.selectedIndex]?.hidden && first) sel.value = first.value;
+      updateModelBench();
+      if (cat === "images") setCategory("image");
+    }
+
+    function startJobPoller(url, onTick, onFail) {
+      let errors = 0;
+      const poll = setInterval(async () => {
         try {
-          const res = await fetch("/api/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filename: file.name, content_b64: b64, profile, session })
-          });
-          const data = await res.json();
-          attachedFile = { name: file.name, textContent, uploaded: data.ok };
-          renderAttached();
-          setBusy(false, data.ok ? `Uploaded ${file.name}` : `Attached locally`, data.ok ? "ready" : "");
+          const sr = await fetch(url);
+          if (!sr.ok) {
+            clearInterval(poll);
+            onFail("Job status unavailable");
+            return;
+          }
+          errors = 0;
+          const st = await sr.json();
+          onTick(st, () => clearInterval(poll));
         } catch (e) {
-          attachedFile = { name: file.name, textContent, uploaded: false };
-          renderAttached();
-          setBusy(false, "File attached");
+          errors += 1;
+          if (errors >= 5) {
+            clearInterval(poll);
+            onFail("Lost connection while polling job status");
+          }
         }
-      };
-      reader.readAsDataURL(file);
-      event.target.value = "";
-    }
-
-    function renderAttached() {
-      if (!attachedFile) { attachedBar.style.display = "none"; attachedBar.innerHTML = ""; return; }
-      attachedBar.style.display = "flex";
-      attachedBar.innerHTML = `<span class="file-pill">${escapeHtml(attachedFile.name)}${attachedFile.uploaded ? " · on Colab" : ""}<button onclick="attachedFile=null;renderAttached();">×</button></span>`;
+      }, 1500);
+      activePollers.push(poll);
+      return poll;
     }
 
     async function setupModel() {
       const model = document.getElementById("modelSelect").value;
       const profile = getProfile();
-      const session = document.getElementById("sessionName").value.trim();
-      setBusy(true, `Starting T4 & loading ${model} (${profile})...`, "busy");
-      try {
-        const res = await fetch("/api/deepseek/setup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model, profile, session })
-        });
-        const data = await res.json();
-        addTurn(`Load ${model} (${profile})`, data.ok ? `${model} · Ready` : "Setup Error", data.output, !data.ok, false);
-        setBusy(false, data.ok ? `${model} Ready (${profile})` : "Setup failed", data.ok ? "ready" : "");
-      } catch (e) {
-        setBusy(false, "Setup error");
+      const session = document.getElementById("sessionName")?.value.trim() || "";
+      const progFill = document.getElementById("setupProgFill");
+      const progPct = document.getElementById("setupProgPct");
+      const progTime = document.getElementById("setupProgTime");
+      const progStage = document.getElementById("setupProgStage");
+      if (["sdxl-lightning", "realvis-xl", "pony-v6-xl", "animagine-xl", "juggernaut-xl", "flux-schnell"].includes(model)) {
+        setCategory("image");
+        progFill.style.width = "35%"; progPct.textContent = "35%"; progTime.textContent = "...";
+        progStage.textContent = `Starting T4 for ${model}`;
+        const okT4 = await runAction("new_t4");
+        progFill.style.width = okT4 ? "100%" : "0%";
+        progPct.textContent = okT4 ? "100%" : "0%";
+        progTime.textContent = okT4 ? "Done" : "Failed";
+        progStage.textContent = okT4 ? "T4 ready. Weights download when you click Run" : "Could not start T4 session";
+        return;
       }
+      progFill.style.width = "5%"; progPct.textContent = "5%"; progTime.textContent = "0s";
+      progStage.textContent = "Starting T4";
+      setBusy(true, `Loading ${model}`, "busy");
+      try {
+        const res = await fetch("/api/deepseek/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, profile, session }) });
+        const startData = await res.json();
+        if (!res.ok || !startData.ok || !startData.job_id) {
+          progStage.textContent = startData.output || startData.error || "Failed";
+          addTurn(`Load ${model}`, "Error", startData.output || startData.error || "Failed", true, false);
+          setBusy(false, "Setup failed");
+          return;
+        }
+        startJobPoller(
+          `/api/deepseek/setup/status?job_id=${encodeURIComponent(startData.job_id)}`,
+          (st, stop) => {
+            const pct = Math.min(100, Math.max(0, st.percent || 0));
+            progFill.style.width = pct + "%";
+            progPct.textContent = pct + "%";
+            progTime.textContent = `${Math.round(st.elapsed || 0)}s`;
+            progStage.textContent = st.stage || "Working";
+            if (st.done) {
+              stop();
+              addTurn(`Load ${model} (${profile})`, st.ok ? `${model} ready` : "Setup error", st.output, !st.ok, false);
+              setBusy(false, st.ok ? `Ready · ${model}` : "Setup failed", st.ok ? "ready" : "");
+            }
+          },
+          (msg) => { progStage.textContent = msg; setBusy(false, msg); }
+        );
+      } catch (e) { setBusy(false, "Setup error"); }
     }
 
-    async function refreshStatus() {
+    async function refreshStatus(silent = false, force = false) {
       const profile = getProfile();
-      setBusy(true, `Checking ${profile}...`, "busy");
+      if (!profile || profile === "auto" || profile === "none") return;
+      setBusy(true, `Checking ${profile}`, "busy");
       try {
-        const res = await fetch(`/api/status?profile=${encodeURIComponent(profile)}`);
+        const res = await fetch(`/api/status?profile=${encodeURIComponent(profile)}&refresh=${force ? "1" : "0"}`);
+        if (!res.ok) { setBusy(false, "Status failed"); return; }
         const data = await res.json();
-        const out = `=== Account: ${profile} ===\n${data.sessions.output}\n\n=== Usage ===\n${data.usage.output}`;
-        addTurn(`Status (${profile})`, profile, out, false, false);
-        const active = !data.sessions.output.includes("No active sessions");
-        setBusy(false, `${profile}: ${active ? "Active" : "No session"}`, active ? "ready" : "");
-      } catch (e) {
-        setBusy(false, "Status failed");
-      }
+        if (data.specs) {
+          const item = ACCOUNTS_CACHE.find(a => a.name === profile);
+          if (item) { item.specs = data.specs; item.has_key = data.has_key; item.lock = data.lock || {}; }
+          renderAccountList();
+          renderAccountSpecs(profile, data.specs, data.lock);
+        }
+        if (!silent) addTurn(`Status (${profile})`, profile, `${data.sessions.output}\n\n${data.usage.output}`, false, false);
+        const active = data.specs ? data.specs.active_sessions > 0 : false;
+        setBusy(false, `${profile} · ${active ? "Active" : "Idle"}`, active ? "ready" : "");
+      } catch (e) { setBusy(false, "Status failed"); }
     }
 
     async function runAction(action) {
       const profile = getProfile();
-      const session = document.getElementById("sessionName").value.trim();
-      setBusy(true, `Running ${action} (${profile})...`, "busy");
+      const session = document.getElementById("sessionName")?.value.trim() || "";
+      setBusy(true, `Running ${action}`, "busy");
       try {
-        const res = await fetch("/api/action", {
+        const res = await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, profile, session }) });
+        const d = await res.json();
+        const ok = res.ok && !!d.ok;
+        addTurn(`${action} (${profile})`, ok ? "OK" : "Error", d.output || d.error || "", !ok, false);
+        setBusy(false, ok ? "Done" : "Failed", ok ? "ready" : "");
+        return ok;
+      } catch (e) { setBusy(false, "Error"); return false; }
+    }
+
+    async function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const profile = getProfile(), session = document.getElementById("sessionName")?.value.trim() || "";
+      setBusy(true, `Uploading ${file.name}`, "busy");
+      let textContent = null;
+      const isImage = /^image\//i.test(file.type);
+      if (!isImage && file.size < 120000 && /\.(txt|md|py|json|csv|js|ts|html|css|log|yaml|yml)$/i.test(file.name)) textContent = await file.text();
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const b64 = (reader.result || "").split(",")[1] || "";
+        try {
+          const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, content_b64: b64, profile, session }) });
+          const d = await res.json();
+          attachedFile = { name: file.name, textContent, imageB64: isImage ? b64 : null, uploaded: !!d.ok };
+        } catch (e) {
+          attachedFile = { name: file.name, textContent, imageB64: isImage ? b64 : null, uploaded: false };
+        }
+        renderAttached();
+        setBusy(false, `Attached ${file.name}`, "ready");
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+    function renderAttached() {
+      if (!attachedFile) { attachedBar.style.display = "none"; attachedBar.innerHTML = ""; return; }
+      attachedBar.style.display = "flex";
+      const chip = document.createElement("span");
+      chip.className = "tag cyan";
+      chip.textContent = attachedFile.name + " ";
+      const x = document.createElement("button");
+      x.textContent = "×";
+      x.style.cssText = "border:none;background:none;font-weight:700;cursor:pointer;";
+      x.onclick = () => { attachedFile = null; renderAttached(); };
+      chip.appendChild(x);
+      attachedBar.innerHTML = "";
+      attachedBar.appendChild(chip);
+    }
+
+    async function runAsyncMedia(kind, displayQ, payload) {
+      const pending = createPendingTurn(displayQ, `${kind} · queued`);
+      const progEl = document.createElement("div");
+      progEl.className = "prog-wrap";
+      progEl.innerHTML = `<div class="prog-top"><span class="tabular ip-pct">5%</span><span class="tabular ip-time">0s</span></div><div class="prog-bar"><div class="prog-fill ip-fill" style="width:5%;"></div></div><div class="ip-stage" style="font-size:11px;font-weight:500;">Queued on Colab T4</div>`;
+      pending.appendChild(progEl);
+      setBusy(true, `Generating ${kind}`, "busy");
+      try {
+        const res = await fetch(`/api/media/${kind}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, profile, session })
+          body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        addTurn(`${action} (${profile})`, profile, data.output, !data.ok, false);
-        setBusy(false, `${profile} · Done`);
+        const startD = await res.json();
+        if (!res.ok || !startD.ok || !startD.job_id) {
+          resolveTurn(pending, "Error", startD.output || startD.error || `Failed to start ${kind} job`, true, false);
+          setBusy(false, `${kind} failed`);
+          return;
+        }
+        startJobPoller(
+          `/api/media/status?job_id=${encodeURIComponent(startD.job_id)}`,
+          (st, stop) => {
+            const pct = Math.min(100, Math.max(0, st.percent || 0));
+            progEl.querySelector(".ip-pct").textContent = pct + "%";
+            progEl.querySelector(".ip-time").textContent = `${Math.round(st.elapsed || 0)}s`;
+            progEl.querySelector(".ip-fill").style.width = pct + "%";
+            progEl.querySelector(".ip-stage").textContent = st.stage || "Generating";
+            if (st.done) {
+              stop();
+              const mediaObj = st.ok && st.url ? { type: kind, url: st.url } : null;
+              resolveTurn(pending, st.ok ? `${kind} · done` : "Error", st.output, !st.ok, false, mediaObj);
+              if (!currentConvId) currentConvId = "c-" + Date.now().toString(36);
+              saveMsgToDb(currentConvId, displayQ.slice(0, 50), "user", displayQ, kind, false);
+              saveMsgToDb(currentConvId, displayQ.slice(0, 50), "assistant", st.output || "", kind, !st.ok, mediaObj);
+              loadSavedFiles(true);
+              setBusy(false, st.ok ? "Ready" : "Failed", st.ok ? "ready" : "");
+            }
+          },
+          (msg) => {
+            resolveTurn(pending, "Error", msg, true, false);
+            setBusy(false, "Error");
+          }
+        );
       } catch (e) {
-        setBusy(false, "Action failed");
+        resolveTurn(pending, "Error", `Failed to start ${kind} generation.`, true, false);
+        setBusy(false, "Error");
       }
     }
 
     async function sendPrompt() {
       const rawMsg = promptEl.value.trim();
-      if (!rawMsg) return;
-      const profile = getProfile();
-      const session = document.getElementById("sessionName").value.trim();
-      const model = document.getElementById("modelSelect").value;
-
-      let fullPrompt = rawMsg;
-      let displayQ = rawMsg;
-      if (attachedFile && attachedFile.textContent) {
-        fullPrompt = `[Attached file: ${attachedFile.name}]\n\`\`\`\n${attachedFile.textContent}\n\`\`\`\n\n${rawMsg}`;
-        displayQ = `${rawMsg} (${attachedFile.name})`;
+      if (!rawMsg || sendBtn.disabled) return;
+      const profile = getProfile(), session = document.getElementById("sessionName")?.value.trim() || "";
+      let displayQ = rawMsg, fullPrompt = rawMsg, imgB64 = null;
+      if (attachedFile) {
+        displayQ = `[${attachedFile.name}] ${rawMsg}`;
+        if (attachedFile.textContent) fullPrompt = `File "${attachedFile.name}":\n\`\`\`\n${attachedFile.textContent}\n\`\`\`\n\n${rawMsg}`;
+        if (attachedFile.imageB64) imgB64 = attachedFile.imageB64;
+        attachedFile = null; renderAttached();
       }
       promptEl.value = "";
-      attachedFile = null;
-      renderAttached();
 
-      if (category === "ask") {
+      if (category === "swarm") {
+        setBusy(true, "Dispatching swarm", "busy");
+        await fetch("/api/swarm/dispatch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal: rawMsg, model: document.getElementById("modelSelect").value }) });
+        refreshSwarm(true); setBusy(false, "Dispatched", "ready"); return;
+      }
+      if (category === "image") {
+        return runAsyncMedia("image", displayQ, {
+          prompt: rawMsg, profile, session,
+          image_model: document.getElementById("imgModelSelect").value,
+          aspect: document.getElementById("imgAspectSelect").value,
+        });
+      }
+      if (category === "audio") {
+        return runAsyncMedia("audio", displayQ, {
+          prompt: rawMsg, profile, session,
+          audio_model: document.getElementById("audioModelSelect").value,
+        });
+      }
+      if (category === "video") {
+        return runAsyncMedia("video", displayQ, {
+          prompt: rawMsg, profile, session,
+          video_model: document.getElementById("videoModelSelect").value,
+        });
+      }
+      if (category === "ask" && !rawMsg.startsWith("/") && !rawMsg.startsWith("!")) {
+        const model = document.getElementById("modelSelect").value;
+        // Strip old base64 images from history so subsequent turns stay small
+        const cleanHistory = chatHistory.map(m => ({ role: m.role, content: m.content }));
+        const uMsg = { role: "user", content: fullPrompt };
+        if (imgB64) uMsg.images = [imgB64];
+        const reqMessages = cleanHistory.concat([uMsg]);
         chatHistory.push({ role: "user", content: fullPrompt });
-        setBusy(true, `${model} thinking (${profile})...`, "busy");
-        showSkeleton(displayQ);
+        if (!currentConvId) currentConvId = "c-" + Date.now().toString(36);
+        saveMsgToDb(currentConvId, displayQ.slice(0, 50), "user", displayQ, model, false);
+        const pending = createPendingTurn(displayQ, model);
+        setBusy(true, `Thinking (${model})`, "busy");
         try {
           const res = await fetch("/api/deepseek/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model, messages: chatHistory, profile, session })
+            body: JSON.stringify({ model, messages: reqMessages, profile, session, web_search: webSearchEnabled }),
           });
-          const data = await res.json();
-          removeSkeleton();
-          if (data.ok) {
-            chatHistory.push({ role: "assistant", content: data.reply });
-            addTurn(displayQ, `${model} · ${profile}`, data.reply, false, true);
-            setBusy(false, `${model} Ready (${profile})`, "ready");
+          const d = await res.json();
+          if (res.ok && d.ok) {
+            chatHistory.push({ role: "assistant", content: d.reply });
+            resolveTurn(pending, model, d.reply, false, true, null, d.sources || null);
+            saveMsgToDb(currentConvId, displayQ.slice(0, 50), "assistant", d.reply, model, false, null, d.sources || null);
+            setBusy(false, `Ready · ${model}`, "ready");
           } else {
-            chatHistory.pop();
-            addTurn(displayQ, "Error", data.output, true, false);
-            setBusy(false, "Error (Load model first)");
+            resolveTurn(pending, "Error", d.output || d.error || "Failed", true, false);
+            setBusy(false, "Error");
           }
         } catch (e) {
-          removeSkeleton();
-          chatHistory.pop();
-          setBusy(false, "Request error");
+          resolveTurn(pending, "Error", "Request failed or timed out. Check Colab session or backend status.", true, false);
+          setBusy(false, "Error");
         }
         return;
       }
-
-      if (category === "image" || category === "audio" || category === "video") {
-        setBusy(true, `Generating ${category} on T4 (${profile})...`, "busy");
-        showSkeleton(displayQ);
-        try {
-          const res = await fetch(`/api/media/${category}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt: rawMsg, profile, session })
-          });
-          const data = await res.json();
-          removeSkeleton();
-          if (data.ok) {
-            addTurn(displayQ, `${category} · ${profile}`, data.output, false, true, { type: category, url: data.url });
-            setBusy(false, `${category} ready`, "ready");
-          } else {
-            addTurn(displayQ, "Error", data.output, true, false);
-            setBusy(false, `${category} failed`);
-          }
-        } catch (e) {
-          removeSkeleton();
-          setBusy(false, "Media error");
-        }
-        return;
-      }
-
-      if (category === "swarm") {
-        setBusy(true, "Dispatching tasks to Swarm Hub...", "busy");
-        try {
-          const res = await fetch("/api/swarm/dispatch", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ goal: rawMsg, model })
-          });
-          const data = await res.json();
-          await refreshSwarm();
-          setBusy(false, data.ok ? `Dispatched ${data.count} task(s)` : "Dispatch failed", data.ok ? "ready" : "");
-        } catch (e) {
-          setBusy(false, "Dispatch error");
-        }
-        return;
-      }
-
-      setBusy(true, `Running ${category} (${profile})...`, "busy");
+      const pending = createPendingTurn(displayQ, category);
+      setBusy(true, `Running ${category}`, "busy");
       try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: rawMsg, mode: category, profile, session })
-        });
-        const data = await res.json();
-        addTurn(displayQ, `${category} · ${profile}`, data.output, !data.ok, false);
-        setBusy(false, "Done", "ready");
+        const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: rawMsg, mode: category, profile, session }) });
+        const d = await res.json();
+        resolveTurn(pending, `${category} · ${profile}`, d.output || d.error || "", !d.ok, false);
+        setBusy(false, d.ok ? "Done" : "Failed", d.ok ? "ready" : "");
       } catch (e) {
+        resolveTurn(pending, "Error", "Command failed or timed out.", true, false);
         setBusy(false, "Error");
       }
     }
 
-    async function refreshSwarm() {
+    async function saveAnswerToFile(content, btn, metaEl, toDrive = false) {
+      const defExt = /```python|def |import /.test(content) ? "py" : "md";
+      const fname = prompt("Save file as:", `output_${Date.now().toString().slice(-5)}.${defExt}`);
+      if (!fname) return;
+      btn.disabled = true; btn.textContent = toDrive ? "Uploading" : "Saving";
       try {
-        const res = await fetch("/api/swarm/state");
-        const data = await res.json();
-        const wl = document.getElementById("workerList");
-        const workers = data.workers || [];
-        wl.innerHTML = workers.length
-          ? workers.map(w => `<span class="tag ${w.online ? "teal" : ""}">${escapeHtml(w.worker_id)} · ${w.online ? w.status : "offline"}</span>`).join(" ")
-          : "No workers polling yet.";
+        const res = await fetch(toDrive ? "/api/drive/save" : "/api/save-file", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: fname, content, profile: getProfile() }),
+        });
+        const d = await res.json();
+        if (res.ok && d.ok) {
+          btn.textContent = toDrive ? "In Drive" : "Saved";
+          const linkUrl = safeUrl(toDrive ? d.drive_url : d.url);
+          if (linkUrl) {
+            const link = document.createElement("a");
+            link.href = linkUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+            link.className = "tag mint";
+            link.textContent = toDrive ? "Open Drive" : d.filename;
+            metaEl.appendChild(link);
+            if (toDrive) window.open(linkUrl, "_blank", "noopener,noreferrer");
+          }
+          loadSavedFiles(true);
+        } else {
+          btn.disabled = false; btn.textContent = toDrive ? "Retry Drive" : "Retry";
+          if (d.output || d.error) addTurn("Save file", "Error", d.output || d.error, true, false);
+        }
+      } catch (e) { btn.disabled = false; btn.textContent = "Retry"; }
+    }
 
-        const tl = document.getElementById("swarmTasks");
-        const tasks = data.tasks || [];
-        tl.innerHTML = tasks.length
-          ? tasks.map(t => `
-            <div class="panel">
-              <div class="panel-title">
-                <span>Task #${t.id} · ${escapeHtml(t.model)}</span>
-                <span class="tag ${t.status === "done" ? "teal" : t.status === "failed" ? "err" : ""}">${escapeHtml(t.status)}${t.worker_id ? " · " + escapeHtml(t.worker_id) : ""}</span>
-              </div>
-              <div style="font-size:14px;font-weight:500;">${escapeHtml(t.prompt)}</div>
-              ${t.result ? `<div class="answer">${renderMarkdown(t.result)}</div>` : ""}
-            </div>
-          `).join("")
-          : `<div style="color:var(--muted);font-size:13px;">No tasks queued. Enter tasks below (one per line) to dispatch to workers.</div>`;
+    async function loadDriveConfig() {
+      try {
+        const res = await fetch("/api/drive/config");
+        if (!res.ok) return;
+        const d = await res.json();
+        const st = document.getElementById("driveFolderStatus");
+        st.innerHTML = "";
+        const href = safeUrl(d.folder_url);
+        if (d.folder_id && href) {
+          document.getElementById("driveFolderInput").value = href;
+          st.appendChild(document.createTextNode("Target: "));
+          const a = document.createElement("a");
+          a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+          a.style.fontWeight = "700"; a.textContent = "Configured folder";
+          st.appendChild(a);
+        } else {
+          st.textContent = "Target: Drive root (default account)";
+        }
+      } catch (e) {}
+    }
+    async function saveDriveFolder() {
+      await fetch("/api/drive/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: document.getElementById("driveFolderInput").value.trim(), owner_profile: getProfile() }) });
+      loadDriveConfig();
+    }
+
+    async function loadSavedFiles(reset = true) {
+      if (reset) { FILES_OFFSET = 0; FILES_CACHE = []; }
+      try {
+        const res = await fetch(`/api/outputs?limit=20&offset=${FILES_OFFSET}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        FILES_CACHE = reset ? (d.files || []) : FILES_CACHE.concat(d.files || []);
+        FILES_OFFSET = FILES_CACHE.length;
+        const el = document.getElementById("savedFilesList");
+        el.innerHTML = "";
+        if (!FILES_CACHE.length) {
+          el.innerHTML = `<div class="empty-state"><span>No saved files yet.</span><button class="btn btn-sm btn-yellow" onclick="setCategory('image')">Open Image tab</button></div>`;
+        } else {
+          FILES_CACHE.forEach(f => {
+            const href = safeUrl(f.url);
+            if (!href) return;
+            const row = document.createElement("div");
+            row.className = "file-row";
+            const a = document.createElement("a");
+            a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+            a.className = "truncate";
+            a.style.cssText = "color:var(--ink);text-decoration:none;flex:1;font-weight:600;";
+            a.textContent = f.name;
+            const sz = document.createElement("span");
+            sz.className = "tabular";
+            sz.style.cssText = "color:var(--muted);flex-shrink:0;";
+            sz.textContent = `${(f.size / 1024).toFixed(1)} KB`;
+            row.appendChild(a); row.appendChild(sz);
+            el.appendChild(row);
+          });
+        }
+        document.getElementById("loadMoreFilesBtn").style.display = d.has_more ? "inline-flex" : "none";
       } catch (e) {}
     }
 
+    async function refreshSwarm(reset = true) {
+      if (reset) { SWARM_OFFSET = 0; SWARM_TASKS_CACHE = []; }
+      try {
+        const res = await fetch(`/api/swarm/state?limit=20&offset=${SWARM_OFFSET}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        const wl = document.getElementById("workerList");
+        wl.innerHTML = "";
+        if ((d.workers || []).length) {
+          d.workers.forEach(w => {
+            const t = document.createElement("span");
+            t.className = "tag " + (w.online ? "mint" : "");
+            t.style.marginRight = "6px";
+            t.textContent = `${w.worker_id} · ${w.online ? w.status : "offline"}`;
+            wl.appendChild(t);
+          });
+        } else {
+          wl.textContent = "No workers polling yet.";
+        }
+        SWARM_TASKS_CACHE = reset ? (d.tasks || []) : SWARM_TASKS_CACHE.concat(d.tasks || []);
+        SWARM_OFFSET = SWARM_TASKS_CACHE.length;
+        const st = document.getElementById("swarmTasks");
+        st.innerHTML = "";
+        if (!SWARM_TASKS_CACHE.length) {
+          st.innerHTML = `<div class="empty-state"><span>No tasks queued.</span><button class="btn btn-sm btn-yellow" onclick="promptEl.focus()">Dispatch first task</button></div>`;
+        } else {
+          SWARM_TASKS_CACHE.forEach(t => {
+            const c = document.createElement("div");
+            c.className = "card";
+            c.innerHTML = `<div class="card-head"><span>#${t.id} · ${escapeHtml(t.model)}</span><span class="tag ${t.status === "done" ? "mint" : t.status === "failed" ? "pink" : ""}">${escapeHtml(t.status)}</span></div><div style="font-size:13px;">${escapeHtml(t.prompt)}</div>${t.result ? `<div class="answer">${renderMarkdown(t.result)}</div>` : ""}`;
+            st.appendChild(c);
+          });
+        }
+        document.getElementById("loadMoreSwarmBtn").style.display = d.has_more ? "inline-flex" : "none";
+      } catch (e) {}
+    }
     async function clearSwarm() {
-      await fetch("/api/swarm/clear", { method: "POST" });
-      refreshSwarm();
+      const prev = SWARM_TASKS_CACHE.slice();
+      SWARM_TASKS_CACHE = [];
+      const res = await fetch("/api/swarm/clear", { method: "POST" });
+      if (!res.ok) SWARM_TASKS_CACHE = prev;
+      refreshSwarm(true);
     }
 
-    promptEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendPrompt();
-      }
-    });
+    async function saveMsgToDb(id, title, role, content, model, isErr, media = null, sources = null) {
+      try {
+        await fetch("/api/conversations/save", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, title, role, content, model, badge: model, is_err: isErr, profile: getProfile(), media, sources }),
+        });
+        loadThreads(true);
+      } catch (e) {}
+    }
 
+    function onSearchInput() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadThreads(true), 300);
+    }
+
+    async function loadThreads(reset = true) {
+      if (reset) { THREADS_OFFSET = 0; THREADS_CACHE = []; }
+      const q = (document.getElementById("threadSearch").value || "").trim();
+      try {
+        const res = await fetch(`/api/conversations?q=${encodeURIComponent(q)}&limit=25&offset=${THREADS_OFFSET}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        THREADS_CACHE = reset ? (d.conversations || []) : THREADS_CACHE.concat(d.conversations || []);
+        THREADS_OFFSET = THREADS_CACHE.length;
+        document.getElementById("chatCountTag").textContent = d.total ?? THREADS_CACHE.length;
+        document.getElementById("loadMoreChatsBtn").style.display = d.has_more ? "inline-flex" : "none";
+        renderThreadList();
+      } catch (e) {}
+    }
+
+    function renderThreadList() {
+      const el = document.getElementById("threadList");
+      el.innerHTML = "";
+      if (!THREADS_CACHE.length) {
+        el.innerHTML = `<div class="empty-state"><span>No chats found.</span><button class="btn btn-sm btn-yellow" onclick="newThread(); promptEl.focus()">Start new chat</button></div>`;
+        return;
+      }
+      THREADS_CACHE.forEach(t => {
+        const item = document.createElement("div");
+        item.className = "thread-item" + (t.id === currentConvId ? " active" : "");
+        item.onclick = () => openThread(t.id);
+        const span = document.createElement("span");
+        span.className = "truncate";
+        span.textContent = t.title;
+        item.appendChild(span);
+        if (CURRENT_USER && (CURRENT_USER.role === "admin" || CURRENT_USER.role === "editor")) {
+          const del = document.createElement("button");
+          del.className = "btn btn-sm";
+          del.style.cssText = "padding:1px 6px;font-size:11px;flex-shrink:0;";
+          del.textContent = "×";
+          del.setAttribute("aria-label", `Delete ${t.title}`);
+          del.onclick = (e) => { e.stopPropagation(); deleteThread(t.id); };
+          item.appendChild(del);
+        }
+        el.appendChild(item);
+      });
+    }
+
+    async function openThread(id) {
+      const res = await fetch(`/api/conversations/get?id=${encodeURIComponent(id)}&limit=100`);
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d.ok) return;
+      currentConvId = id;
+      chatHistory = [];
+      threadEl.innerHTML = "";
+      const msgs = d.messages || [];
+      for (let i = 0; i < msgs.length; i++) {
+        if (msgs[i].role === "user") {
+          const uText = msgs[i].content;
+          const next = msgs[i + 1] && msgs[i + 1].role === "assistant" ? msgs[++i] : null;
+          chatHistory.push({ role: "user", content: uText });
+          if (next) {
+            chatHistory.push({ role: "assistant", content: next.content });
+            addTurn(uText, next.badge || "AI", next.content, !!next.is_err, !next.media, next.media || null, next.sources || null);
+          } else {
+            addTurn(uText, "Unanswered", "", false, false);
+          }
+        }
+      }
+      renderThreadList();
+    }
+
+    async function deleteThread(id) {
+      const prev = THREADS_CACHE.slice();
+      THREADS_CACHE = THREADS_CACHE.filter(t => t.id !== id);
+      renderThreadList();
+      try {
+        const res = await fetch("/api/conversations/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        if (!res.ok) throw new Error("delete failed");
+        if (currentConvId === id) newThread();
+        loadThreads(true);
+      } catch (e) {
+        THREADS_CACHE = prev;
+        renderThreadList();
+        addTurn("Delete chat", "Error", "Could not delete conversation.", true, false);
+      }
+    }
+
+    promptEl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendPrompt(); }
+    });
     setCategory("ask");
-    loadProfiles();
+    checkAuthAndBoot();
   </script>
 </body>
 </html>
