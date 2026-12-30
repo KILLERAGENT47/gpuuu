@@ -624,6 +624,7 @@ def profile_dir(profile):
 def profile_env_and_args(profile):
     env = os.environ.copy()
     env["PYTHON_KEYRING_BACKEND"] = "keyrings.alt.file.PlaintextKeyring"
+    env["PYTHONUNBUFFERED"] = "1"
     extra_args = []
     if profile != "default":
         pdir = profile_dir(profile)
@@ -1332,6 +1333,10 @@ def make_cb(total):
         steps = 28
         code = f"""
 import gc, shutil, subprocess, sys
+print("STAGE:18:Checking Python packages & clearing VRAM...", flush=True)
+import os
+os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 if shutil.which("ollama"):
     subprocess.run("ollama ps --format '{{{{.Name}}}}' 2>/dev/null | xargs -r -n1 ollama stop || true", shell=True)
 try:
@@ -1349,8 +1354,8 @@ except ValueError:
     pipe = StableDiffusionXLPipeline.from_pretrained({repo_id!r}, torch_dtype=torch.float16, use_safetensors=True, low_cpu_mem_usage=True)
 pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config, use_karras_sigmas=True)
 pipe.enable_attention_slicing()
-pipe.vae.enable_tiling()
-pipe.enable_vae_slicing()
+if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"): pipe.vae.enable_tiling()
+if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_slicing"): pipe.vae.enable_slicing()
 pipe.enable_model_cpu_offload()
 print("STAGE:30:Starting {steps} denoising steps...", flush=True)
 img = pipe({full_prompt!r}, negative_prompt={neg!r}, num_inference_steps={steps}, guidance_scale=7.0, width={img_w}, height={img_h}, callback_on_step_end=make_cb({steps})).images[0]
@@ -1365,6 +1370,10 @@ print("MEDIA_READY", flush=True)
         steps = 4
         code = f"""
 import gc, shutil, subprocess, sys
+print("STAGE:18:Checking Python packages & clearing VRAM...", flush=True)
+import os
+os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 if shutil.which("ollama"):
     subprocess.run("ollama ps --format '{{{{.Name}}}}' 2>/dev/null | xargs -r -n1 ollama stop || true", shell=True)
 try:
@@ -1412,8 +1421,8 @@ pipe = StableDiffusionXLPipeline.from_pretrained(base, torch_dtype=torch.float16
 pipe.unet.load_state_dict(load_file(hf_hub_download(repo, ckpt), device="cpu"))
 pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config, timestep_spacing="trailing")
 pipe.enable_attention_slicing()
-pipe.vae.enable_tiling()
-pipe.enable_vae_slicing()
+if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"): pipe.vae.enable_tiling()
+if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_slicing"): pipe.vae.enable_slicing()
 pipe.enable_model_cpu_offload()
 print("STAGE:30:Generating 4 steps...", flush=True)
 img = pipe({prompt!r}, num_inference_steps={steps}, guidance_scale=0, width={img_w}, height={img_h}, callback_on_step_end=make_cb({steps})).images[0]
@@ -3028,6 +3037,10 @@ print("MEDIA_READY", flush=True)
                             label = "CogVideoX-2b"
                             code = f"""
 import gc, shutil, subprocess, sys
+print("STAGE:18:Checking Python packages & clearing VRAM...", flush=True)
+import os
+os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 if shutil.which("ollama"):
     subprocess.run("ollama ps --format '{{{{.Name}}}}' 2>/dev/null | xargs -r -n1 ollama stop || true", shell=True)
 subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "diffusers", "transformers", "accelerate", "imageio[ffmpeg]"])
